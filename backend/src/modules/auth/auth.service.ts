@@ -16,6 +16,7 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 const publicUserSelect = {
   id: true,
@@ -24,6 +25,7 @@ const publicUserSelect = {
   role: true,
   phone: true,
   isActive: true,
+  emailVerifiedAt: true,
   createdAt: true,
 } as const;
 
@@ -83,6 +85,7 @@ export class AuthService {
     });
 
     const tokens = await this.issueTokenPair(user, meta);
+    await this.sendVerificationEmail(user.id, user.name, user.email);
     await recordAudit({ actorId: user.id, action: 'auth.register', targetType: 'User', targetId: user.id });
     publishChange('users', { roles: ADMINS }, 'created', [user.id]);
 
@@ -142,6 +145,7 @@ export class AuthService {
         role: user.role,
         phone: user.phone,
         isActive: user.isActive,
+        emailVerifiedAt: user.emailVerifiedAt,
         createdAt: user.createdAt,
       },
       ...tokens,
@@ -266,6 +270,45 @@ export class AuthService {
     });
 
     await recordAudit({ actorId: record.userId, action: 'auth.password_reset', targetType: 'User', targetId: record.userId });
+  }
+
+  private async sendVerificationEmail(userId: string, name: string, email: string) {
+    const rawToken = generateOpaqueToken();
+    await prisma.emailVerificationToken.create({
+      data: { userId, tokenHash: hashToken(rawToken), expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS) },
+    });
+    const link = `${config.clientUrl}/verify-email?token=${rawToken}`;
+    await sendEmail({
+      to: email,
+      subject: 'Verify your Smart Campus email',
+      text: `Hi ${name}, verify your Smart Campus account within 24 hours:
+
+${link}
+
+If you did not create this account, you can ignore this email.`,
+    });
+  }
+
+  async verifyEmail(rawToken: string) {
+    const record = await prisma.emailVerificationToken.findUnique({ where: { tokenHash: hashToken(rawToken) }, include: { user: true } });
+    if (!record || record.usedAt || record.expiresAt < new Date()) throw new UnauthorizedError('This verification link is invalid or has expired');
+
+    await prisma.$transaction(async tx => {
+      const claimed = await tx.emailVerificationToken.updateMany({ where: { id: record.id, usedAt: null }, data: { usedAt: new Date() } });
+      if (claimed.count === 0) throw new UnauthorizedError('This verification link is invalid or has expired');
+      await tx.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } });
+    });
+    await recordAudit({ actorId: record.userId, action: 'auth.email_verified', targetType: 'User', targetId: record.userId });
+    publishChange('users', { users: [record.userId], roles: ADMINS }, 'updated', [record.userId]);
+  }
+
+  async resendVerification(userId: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, emailVerifiedAt: true } });
+    if (!user) throw new UnauthorizedError('User session invalid');
+    if (user.emailVerifiedAt) return { message: 'This email is already verified.' };
+    await prisma.emailVerificationToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
+    await this.sendVerificationEmail(user.id, user.name, user.email);
+    return { message: 'A new verification link has been sent.' };
   }
 
   async getMe(userId: string) {

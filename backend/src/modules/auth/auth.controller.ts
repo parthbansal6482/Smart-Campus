@@ -89,6 +89,24 @@ export class AuthController {
     }
   }
 
+  async verifyEmail(req: Request, res: Response, next: NextFunction) {
+    try {
+      await authService.verifyEmail(req.body.token);
+      return sendSuccess(res, null, 'Email verified successfully');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async resendVerification(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.resendVerification(req.user!.userId);
+      return sendSuccess(res, null, result.message);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async me(req: Request, res: Response, next: NextFunction) {
     try {
       const user = await authService.getMe(req.user!.userId);

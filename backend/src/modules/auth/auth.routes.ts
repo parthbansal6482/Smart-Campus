@@ -8,6 +8,7 @@ import {
   logoutSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  verifyEmailSchema,
 } from './auth.schema';
 import { authenticate } from '../../middleware/authGuard';
 import { loginLimiter, passwordResetLimiter } from '../../middleware/rateLimiter';
@@ -23,6 +24,8 @@ router.get('/sessions', authenticate, authController.listSessions);
 router.delete('/sessions/:id', authenticate, authController.revokeSession);
 router.post('/forgot-password', passwordResetLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
 router.post('/reset-password', validate(resetPasswordSchema), authController.resetPassword);
+router.post('/verify-email', validate(verifyEmailSchema), authController.verifyEmail);
+router.post('/resend-verification', authenticate, authController.resendVerification);
 router.get('/me', authenticate, authController.me);
 
 export const authRoutes = router;

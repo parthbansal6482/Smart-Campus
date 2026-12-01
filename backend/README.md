@@ -59,6 +59,7 @@ npm run dev
 ## API Routes Overview
 
 - **Auth:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
+- **Account trust:** `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-verification`
 - **Users:** `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id/role`
 - **Classrooms:** `GET /api/v1/classrooms/buildings`, `GET /api/v1/classrooms/rooms`, `GET /api/v1/classrooms/rooms/available`, `GET/POST/PATCH/DELETE /api/v1/classrooms/schedules`, `POST /api/v1/classrooms/bookings`, `PATCH /api/v1/classrooms/rooms/:id/facilities`
 - **Emergency:** `POST /api/v1/emergency/trigger`, `GET /api/v1/emergency/active`, `PATCH /api/v1/emergency/:id/status`
@@ -70,3 +71,5 @@ Emergency location updates accept an optional client-generated `clientId`. The m
 ```bash
 npm run db:migrate:deploy
 ```
+
+New public signups receive a single-use email verification link that expires after 24 hours. Verification is additive for existing accounts, so historical seeded users remain able to sign in while their account record is gradually verified.
