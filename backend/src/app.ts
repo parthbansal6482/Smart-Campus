@@ -21,6 +21,7 @@ import { NotFoundError } from './utils/errors';
 import { config } from './config';
 import { prisma } from './config/db';
 import { loadOpenApiDocument } from './docs/openapi';
+import { getReadinessReport } from './config/readiness';
 
 export const createApp = (): Application => {
   const app = express();
@@ -94,6 +95,18 @@ export const createApp = (): Application => {
       },
       dbHealthy ? 'Smart Campus Unified API is healthy' : 'API is running but the database is unreachable',
       dbHealthy ? 200 : 503
+    );
+  });
+
+  // Readiness is safe for load balancers and deploy checks: it reports
+  // dependency/configuration state without exposing credentials or secrets.
+  app.get('/ready', async (_req: Request, res: Response) => {
+    const report = await getReadinessReport();
+    return sendSuccess(
+      res,
+      report,
+      report.status === 'ready' ? 'Smart Campus API is ready' : 'Smart Campus API is degraded',
+      report.status === 'ready' ? 200 : 503
     );
   });
 

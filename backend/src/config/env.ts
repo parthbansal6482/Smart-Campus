@@ -67,8 +67,8 @@ const envSchema = z
     CAFETERIA_OPENS_AT: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
     CAFETERIA_CLOSES_AT: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
 
-    APP_BASE_URL: z.string().default('http://localhost:5000'),
-    CLIENT_URL: z.string().default('http://localhost:5173'),
+    APP_BASE_URL: z.string().url().default('http://localhost:5000'),
+    CLIENT_URL: z.string().url().default('http://localhost:5173'),
   })
   .refine(data => !(data.NODE_ENV === 'production' && !data.JWT_SECRET), {
     message: 'JWT_SECRET must be set explicitly in production — refusing to start with a fallback secret.',
