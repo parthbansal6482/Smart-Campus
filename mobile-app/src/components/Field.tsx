@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, TextInput, TextInputProps, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, TextInputProps, View } from 'react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { colors, fonts, radius, spacing } from '../theme';
 import { AppText } from './AppText';
 
@@ -11,6 +12,8 @@ interface FieldProps extends TextInputProps {
 
 export const Field: React.FC<FieldProps> = ({ label, hint, leading, style, multiline, ...props }) => {
   const [focused, setFocused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const isPassword = !!props.secureTextEntry;
 
   return (
     <View style={styles.wrapper}>
@@ -23,6 +26,7 @@ export const Field: React.FC<FieldProps> = ({ label, hint, leading, style, multi
         {leading && <View style={styles.leading}>{leading}</View>}
         <TextInput
           {...props}
+          secureTextEntry={isPassword && !visible}
           multiline={multiline}
           placeholderTextColor={colors.ink4}
           onFocus={e => {
@@ -35,6 +39,7 @@ export const Field: React.FC<FieldProps> = ({ label, hint, leading, style, multi
           }}
           style={[styles.input, multiline && styles.inputMultiline, style]}
         />
+        {isPassword && <Pressable onPress={() => setVisible(value => !value)} accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} hitSlop={8} style={styles.passwordToggle}>{visible ? <EyeOff size={19} color={colors.ink3} /> : <Eye size={19} color={colors.ink3} />}</Pressable>}
       </View>
       {hint && (
         <AppText variant="caption" tone="ink3" style={styles.hint}>
@@ -61,6 +66,7 @@ const styles = StyleSheet.create({
   focused: { borderColor: colors.ink },
   multiline: { alignItems: 'flex-start', paddingVertical: 12 },
   leading: { marginRight: 10 },
+  passwordToggle: { marginLeft: 8, padding: 2 },
   input: {
     flex: 1,
     fontFamily: fonts.regular,

@@ -1,5 +1,5 @@
-import React, { useId } from 'react';
-import { ChevronDown } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 const controlStyles =
@@ -39,9 +39,11 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, hint, error, leading, className, id, ...props }, ref) => {
+  ({ label, hint, error, leading, className, id, type, ...props }, ref) => {
     const autoId = useId();
     const inputId = id || autoId;
+    const [visible, setVisible] = useState(false);
+    const isPassword = type === 'password';
     return (
       <FieldWrapper label={label} hint={hint} error={error} id={inputId}>
         <div className="relative">
@@ -51,10 +53,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             id={inputId}
-            className={cn(controlStyles, 'h-10', leading && 'pl-9', error && 'border-critical', className)}
+            type={isPassword && visible ? 'text' : type}
+            className={cn(controlStyles, 'h-10', leading && 'pl-9', isPassword && 'pr-11', error && 'border-critical', className)}
             aria-invalid={!!error}
             {...props}
           />
+          {isPassword && <button type="button" onClick={() => setVisible(value => !value)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-ink-3 hover:bg-sunken hover:text-ink" aria-label={visible ? 'Hide password' : 'Show password'}>{visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>}
         </div>
       </FieldWrapper>
     );
