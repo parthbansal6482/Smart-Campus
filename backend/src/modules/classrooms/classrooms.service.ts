@@ -173,6 +173,16 @@ export class ClassroomsService {
     if (!room) {
       throw new NotFoundError('Classroom not found');
     }
+    const conflict = await prisma.classSchedule.findFirst({
+      where: {
+        roomId: data.roomId,
+        dayOfWeek: data.dayOfWeek,
+        startMinute: { lt: data.endMinute },
+        endMinute: { gt: data.startMinute },
+      },
+      select: { id: true },
+    });
+    if (conflict) throw new ConflictError('This room already has a class during that recurring time');
     const created = await prisma.classSchedule.create({ data });
     publishChange('schedules', { all: true }, 'created', [created.id]);
     // A new recurring class changes which rooms are free.
@@ -188,6 +198,24 @@ export class ClassroomsService {
     if (!schedule) {
       throw new NotFoundError('Schedule entry not found');
     }
+    const next = {
+      roomId: schedule.roomId,
+      dayOfWeek: data.dayOfWeek ?? schedule.dayOfWeek,
+      startMinute: data.startMinute ?? schedule.startMinute,
+      endMinute: data.endMinute ?? schedule.endMinute,
+    };
+    if (next.startMinute >= next.endMinute) throw new BadRequestError('startMinute must be before endMinute');
+    const conflict = await prisma.classSchedule.findFirst({
+      where: {
+        id: { not: id },
+        roomId: next.roomId,
+        dayOfWeek: next.dayOfWeek,
+        startMinute: { lt: next.endMinute },
+        endMinute: { gt: next.startMinute },
+      },
+      select: { id: true },
+    });
+    if (conflict) throw new ConflictError('This room already has a class during that recurring time');
     const updated = await prisma.classSchedule.update({ where: { id }, data });
     publishChange('schedules', { all: true }, 'updated', [id]);
     publishChange('rooms', { all: true }, 'updated', [updated.roomId]);
