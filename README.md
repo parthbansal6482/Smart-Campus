@@ -70,6 +70,13 @@ npm start
 # Runs on Expo SDK 57 (Compatible with Expo Go app)
 ```
 
+## Release checks
+
+Every push and pull request runs `.github/workflows/ci.yml`. The pipeline starts a disposable PostgreSQL 16 service, applies every Prisma migration, seeds deterministic fixtures, runs the backend test suite, builds the backend and web dashboard, and typechecks the mobile app.
+
+- `GET /health` is a liveness/dependency check for the API and database.
+- `GET /ready` is a deployment-readiness check. It reports database, SMTP and storage state without exposing credentials; production deployments should configure SMTP and S3-compatible storage before treating warnings as acceptable.
+
 ---
 
 ## Emergency Location Tracking

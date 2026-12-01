@@ -2,6 +2,13 @@
 
 Modular Express.js + TypeScript backend powered by PostgreSQL (Prisma ORM) and Socket.io.
 
+## Health and readiness
+
+- `GET /health` verifies that the API process can reach PostgreSQL.
+- `GET /ready` reports deployment readiness for PostgreSQL, SMTP and file storage. It returns `503` when PostgreSQL is unavailable and includes non-secret warnings when email is still using the console fallback or uploads are stored on local disk.
+
+The repository CI workflow runs migrations against a disposable PostgreSQL 16 service before executing the full backend test suite. Local database-backed tests should use the same isolated database pattern rather than a shared development tenant.
+
 ## Features
 
 - **Auth & RBAC**: JWT-based authentication with role-based access control (`STUDENT`, `FACULTY`, `STAFF`, `ADMIN`, `RESPONDER`).
