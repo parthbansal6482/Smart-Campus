@@ -18,6 +18,7 @@ tags:
   - name: Medical Help
   - name: Cafeteria
   - name: Notifications
+  - name: Analytics
   - name: Uploads
   - name: Audit
 
@@ -59,6 +60,8 @@ components:
           enum: [STUDENT, FACULTY, CAFETERIA_STAFF, MEDICAL_STAFF, AMBULANCE_RESPONDER, ADMIN]
         phone: { type: string, nullable: true }
         isActive: { type: boolean }
+        emailVerifiedAt: { type: string, format: date-time, nullable: true }
+        verificationRequired: { type: boolean }
         createdAt: { type: string, format: date-time }
     AuthTokens:
       type: object
@@ -270,6 +273,31 @@ paths:
         '200': { description: Password updated, all sessions revoked }
         '400': { description: Token invalid or expired }
 
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Verify an email address using a one-time token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200': { description: Email verified }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Send a fresh email verification link
+      responses:
+        '200': { description: Verification email queued }
+
   /auth/me:
     get:
       tags: [Auth]
@@ -426,6 +454,26 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200': { description: Updated }
+
+  /classrooms/rooms/{id}:
+    patch:
+      tags: [Classrooms]
+      summary: Update room number, floor, or capacity (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roomNumber: { type: string }
+                floor: { type: integer }
+                capacity: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Updated }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /classrooms/schedules:
     get:
@@ -712,6 +760,16 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200': { description: Updated }
+
+  /analytics/overview:
+    get:
+      tags: [Analytics]
+      summary: Get campus operations trends and room utilization (admin only)
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 7, maximum: 31, default: 14 } }
+      responses:
+        '200': { description: Analytics overview }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /uploads:
     post:
