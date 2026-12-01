@@ -11,6 +11,7 @@ import {
   updateBookingStatusSchema,
   createScheduleSchema,
   updateScheduleSchema,
+  updateRoomSchema,
 } from './classrooms.schema';
 import { Role } from '@prisma/client';
 
@@ -27,6 +28,7 @@ router.get('/rooms/available', validate(availableRoomsQuerySchema), classroomsCo
 router.get('/rooms', classroomsController.getRooms);
 router.get('/rooms/:id', classroomsController.getRoomById);
 router.post('/rooms', requireRoles(Role.ADMIN), validate(createRoomSchema), classroomsController.createRoom);
+router.patch('/rooms/:id', requireRoles(Role.ADMIN), validate(updateRoomSchema), classroomsController.updateRoom);
 router.patch('/rooms/:id/facilities', requireRoles(Role.ADMIN, Role.FACULTY), validate(updateFacilitySchema), classroomsController.updateFacilities);
 
 // Recurring class schedules

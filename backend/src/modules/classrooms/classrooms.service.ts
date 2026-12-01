@@ -160,6 +160,15 @@ export class ClassroomsService {
     return updated;
   }
 
+  async updateRoom(id: string, data: { roomNumber?: string; floor?: number; capacity?: number }, actorId: string) {
+    const room = await prisma.room.findUnique({ where: { id } });
+    if (!room) throw new NotFoundError('Classroom not found');
+    const updated = await prisma.room.update({ where: { id }, data, include: { building: true } });
+    publishChange('rooms', { all: true }, 'updated', [id]);
+    await recordAudit({ actorId, action: 'room.update', targetType: 'Room', targetId: id, metadata: data });
+    return updated;
+  }
+
   // Recurring class schedules
   async getSchedules(roomId?: string) {
     return prisma.classSchedule.findMany({

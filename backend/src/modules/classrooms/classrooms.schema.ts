@@ -32,6 +32,14 @@ export const updateFacilitySchema = z.object({
   }),
 });
 
+export const updateRoomSchema = z.object({
+  body: z.object({
+    roomNumber: z.string().min(1).optional(),
+    floor: z.number().int().min(0).optional(),
+    capacity: z.number().int().min(1).optional(),
+  }),
+});
+
 export const availableRoomsQuerySchema = z.object({
   query: z
     .object({

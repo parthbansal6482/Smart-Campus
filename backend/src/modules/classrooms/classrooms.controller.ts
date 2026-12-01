@@ -81,6 +81,15 @@ export class ClassroomsController {
     }
   }
 
+  async updateRoom(req: Request, res: Response, next: NextFunction) {
+    try {
+      const room = await classroomsService.updateRoom(req.params.id, req.body, req.user!.userId);
+      return sendSuccess(res, room, 'Classroom details updated successfully');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   // Recurring schedules
   async getSchedules(req: Request, res: Response, next: NextFunction) {
     try {
