@@ -12,14 +12,14 @@ export class AnalyticsService {
 
     const [emergencies, bookings, orders] = await Promise.all([
       prisma.emergency.findMany({ where: { reportedAt: { gte: start } }, select: { reportedAt: true, acknowledgedAt: true } }),
-      prisma.booking.findMany({ where: { createdAt: { gte: start } }, select: { createdAt: true, status: true } }),
+      prisma.booking.findMany({ where: { createdAt: { gte: start } }, select: { createdAt: true, startTime: true, endTime: true, status: true } }),
       prisma.order.findMany({ where: { createdAt: { gte: start }, status: { not: OrderStatus.CANCELLED } }, select: { createdAt: true, totalAmount: true } }),
     ]);
 
     const trend = Array.from({ length: days }, (_, index) => {
       const date = new Date(start);
       date.setUTCDate(start.getUTCDate() + index);
-      return { date: dayKey(date), emergencies: 0, acknowledgedEmergencies: 0, bookings: 0, cafeteriaOrders: 0, cafeteriaRevenue: 0 };
+      return { date: dayKey(date), emergencies: 0, acknowledgedEmergencies: 0, bookings: 0, bookingHours: 0, cafeteriaOrders: 0, cafeteriaRevenue: 0 };
     });
     const byDay = new Map(trend.map(item => [item.date, item]));
 
@@ -31,7 +31,10 @@ export class AnalyticsService {
     });
     bookings.forEach(item => {
       const bucket = byDay.get(dayKey(item.createdAt));
-      if (bucket && item.status !== 'CANCELLED') bucket.bookings += 1;
+      if (bucket && item.status !== 'CANCELLED') {
+        bucket.bookings += 1;
+        bucket.bookingHours += Math.max(0, item.endTime.getTime() - item.startTime.getTime()) / 3_600_000;
+      }
     });
     orders.forEach(item => {
       const bucket = byDay.get(dayKey(item.createdAt));
@@ -48,6 +51,7 @@ export class AnalyticsService {
       summary: {
         emergencies: emergencies.length,
         bookings: bookings.filter(item => item.status !== 'CANCELLED').length,
+        bookingHours: bookings.filter(item => item.status !== 'CANCELLED').reduce((total, item) => total + Math.max(0, item.endTime.getTime() - item.startTime.getTime()) / 3_600_000, 0),
         cafeteriaOrders: orders.length,
         cafeteriaRevenue: orders.reduce((total, item) => total + item.totalAmount, 0),
         acknowledgementRate: emergencies.length ? acknowledged.length / emergencies.length : null,

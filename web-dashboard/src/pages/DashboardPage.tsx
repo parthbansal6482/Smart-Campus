@@ -276,9 +276,10 @@ export const DashboardPage: React.FC = () => {
       {analytics && (
         <Card className="mt-6">
           <CardHeader title="Campus pulse" description="Fourteen-day operational trend, refreshed with the overview." action={<BarChart3 className="w-4 h-4 text-ink-3" />} />
-          <div className="grid gap-4 border-t border-line p-5 sm:grid-cols-3">
+          <div className="grid gap-4 border-t border-line p-5 sm:grid-cols-4">
             <div><p className="text-[13px] text-ink-3">Emergencies</p><p className="font-serif text-3xl text-ink mt-1">{analytics.summary.emergencies}</p><p className="text-xs text-ink-3 mt-1">{analytics.summary.acknowledgementRate == null ? 'No acknowledged incidents' : `${Math.round(analytics.summary.acknowledgementRate * 100)}% acknowledged`}</p></div>
             <div><p className="text-[13px] text-ink-3">Room bookings</p><p className="font-serif text-3xl text-ink mt-1">{analytics.summary.bookings}</p><p className="text-xs text-ink-3 mt-1">Across the selected period</p></div>
+            <div><p className="text-[13px] text-ink-3">Room hours</p><p className="font-serif text-3xl text-ink mt-1">{analytics.summary.bookingHours.toFixed(1)}</p><p className="text-xs text-ink-3 mt-1">Confirmed hours booked</p></div>
             <div><p className="text-[13px] text-ink-3">Cafeteria revenue</p><p className="font-serif text-3xl text-ink mt-1">{formatCurrency(analytics.summary.cafeteriaRevenue)}</p><p className="text-xs text-ink-3 mt-1">{analytics.summary.cafeteriaOrders} non-cancelled orders</p></div>
           </div>
           <div className="border-t border-line px-5 py-4">
