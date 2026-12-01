@@ -61,6 +61,25 @@ export class MedicalService {
     });
   }
 
+  async escalateEmergency(id: string, actor: { userId: string; role: Role }) {
+    const emergency = await prisma.emergency.findUnique({ where: { id }, include: emergencyInclude });
+    if (!emergency) throw new NotFoundError('Emergency incident not found');
+    if (!RESPONDER_ROLES.includes(actor.role)) throw new ForbiddenError('Only medical staff or responders can escalate an incident');
+    if (!ACTIVE_EMERGENCY_STATUSES.includes(emergency.status)) throw new ConflictError('Only active incidents can be escalated');
+    if (emergency.escalatedAt) return emergency;
+
+    const escalated = await prisma.emergency.update({ where: { id }, data: { escalatedAt: new Date() }, include: emergencyInclude });
+    await notifyRoles([Role.MEDICAL_STAFF, Role.AMBULANCE_RESPONDER, Role.ADMIN], {
+      type: 'EMERGENCY',
+      title: 'Emergency escalation required',
+      body: `${emergency.user.name} needs additional response${emergency.building ? ` near ${emergency.building.name}` : ''}`,
+      data: { emergencyId: id, escalated: true },
+    });
+    await recordAudit({ actorId: actor.userId, action: 'emergency.escalate', targetType: 'Emergency', targetId: id, metadata: { status: emergency.status } });
+    publishChange('emergencies', { users: [emergency.userId], roles: MEDICAL_ROLES }, 'updated', [id]);
+    return escalated;
+  }
+
   async getAllEmergencies(params: { userId?: string; skip: number; take: number }) {
     const where = params.userId ? { userId: params.userId } : undefined;
     const [emergencies, total] = await prisma.$transaction([

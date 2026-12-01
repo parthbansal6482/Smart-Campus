@@ -302,6 +302,7 @@ model Emergency {
   responderId   String?         @map("responder_id")
   reportedAt    DateTime        @default(now()) @map("reported_at")
   acknowledgedAt DateTime?      @map("acknowledged_at")
+  escalatedAt   DateTime?       @map("escalated_at")
   resolvedAt    DateTime?       @map("resolved_at")
 
   user          User            @relation("EmergencyReporter", fields: [userId], references: [id], onDelete: Cascade)

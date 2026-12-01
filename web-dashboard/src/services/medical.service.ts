@@ -38,6 +38,11 @@ export const medicalService = {
     return res.data.data;
   },
 
+  escalateEmergency: async (id: string): Promise<Emergency> => {
+    const res = await api.post<ApiResponse<Emergency>>(`/medical-help/emergencies/${id}/escalate`);
+    return res.data.data;
+  },
+
   // Medicine Catalog & Inventory
   getMedicines: async (category?: string, search?: string): Promise<Medicine[]> => {
     const res = await api.get<ApiResponse<Medicine[]>>('/medical-help/medicines', { params: { category, search } });

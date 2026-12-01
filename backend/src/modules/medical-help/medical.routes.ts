@@ -31,6 +31,7 @@ router.patch(
   validate(updateEmergencyStatusSchema),
   medicalController.updateEmergencyStatus
 );
+router.post('/emergencies/:id/escalate', requireRoles(Role.MEDICAL_STAFF, Role.AMBULANCE_RESPONDER, Role.ADMIN), medicalController.escalateEmergency);
 router.post('/emergencies/:id/location', validate(emergencyLocationPingSchema), medicalController.recordLocationPing);
 router.get('/emergencies/:id/location', validate(locationTrailQuerySchema), medicalController.getLocationTrail);
 

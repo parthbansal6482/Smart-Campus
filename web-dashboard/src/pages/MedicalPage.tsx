@@ -125,6 +125,19 @@ export const MedicalPage: React.FC = () => {
     }
   };
 
+  const escalateEmergency = async (emergency: Emergency) => {
+    setBusyId(emergency.id);
+    try {
+      const updated = await medicalService.escalateEmergency(emergency.id);
+      setEmergencies(prev => prev.map(e => (e.id === emergency.id ? updated : e)));
+      toast.success('Emergency escalated to the full medical response roster');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Couldn’t escalate the emergency.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const updateOrder = async (order: MedicineOrder, status: MedicineOrderStatus) => {
     setBusyId(order.id);
     try {
@@ -321,17 +334,28 @@ export const MedicalPage: React.FC = () => {
                       <Button variant="ghost" size="sm" onClick={() => setCancelTarget(e)} disabled={busyId === e.id}>
                         Cancel incident
                       </Button>
-                      {next && (
-                        <Button
-                          size="sm"
-                          variant={reported ? 'danger' : 'primary'}
-                          isLoading={busyId === e.id}
-                          disabled={reported && !responderId}
-                          onClick={() => updateEmergency(e, next.status, responderId || undefined)}
-                        >
-                          {reported ? 'Acknowledge & assign' : next.label}
-                        </Button>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {acknowledgementOverdue && (
+                          e.escalatedAt ? (
+                            <Badge tone="critical" dot={false}>Escalated</Badge>
+                          ) : (
+                            <Button size="sm" variant="danger" isLoading={busyId === e.id} onClick={() => escalateEmergency(e)}>
+                              Escalate
+                            </Button>
+                          )
+                        )}
+                        {next && (
+                          <Button
+                            size="sm"
+                            variant={reported ? 'danger' : 'primary'}
+                            isLoading={busyId === e.id}
+                            disabled={reported && !responderId}
+                            onClick={() => updateEmergency(e, next.status, responderId || undefined)}
+                          >
+                            {reported ? 'Acknowledge & assign' : next.label}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </Card>
                 );

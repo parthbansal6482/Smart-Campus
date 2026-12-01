@@ -58,6 +58,15 @@ export class MedicalController {
     }
   }
 
+  async escalateEmergency(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = await medicalService.escalateEmergency(req.params.id, { userId: req.user!.userId, role: req.user!.role });
+      return sendSuccess(res, updated, 'Emergency escalated to the medical response roster');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async recordLocationPing(req: Request, res: Response, next: NextFunction) {
     try {
       const ping = await medicalService.recordLocationPing(req.params.id, req.user!.userId, req.body);
