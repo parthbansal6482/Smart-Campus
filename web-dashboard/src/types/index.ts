@@ -62,6 +62,16 @@ export interface Booking {
   user?: User;
 }
 
+export interface ClassSchedule {
+  id: string;
+  roomId: string;
+  dayOfWeek: number;
+  startMinute: number;
+  endMinute: number;
+  courseName?: string;
+  room?: Room;
+}
+
 export type EmergencyStatus =
   | 'REPORTED'
   | 'ASSIGNED'

@@ -1,5 +1,5 @@
 import { api } from './api';
-import { ApiResponse, Building, Room, Booking, BookingStatus } from '../types';
+import { ApiResponse, Building, ClassSchedule, Room, Booking, BookingStatus } from '../types';
 
 export const classroomService = {
   getBuildings: async (): Promise<Building[]> => {
@@ -30,5 +30,24 @@ export const classroomService = {
   updateBookingStatus: async (id: string, status: BookingStatus): Promise<Booking> => {
     const res = await api.patch<ApiResponse<Booking>>(`/classrooms/bookings/${id}/status`, { status });
     return res.data.data;
+  },
+
+  getSchedules: async (roomId?: string): Promise<ClassSchedule[]> => {
+    const res = await api.get<ApiResponse<ClassSchedule[]>>('/classrooms/schedules', { params: { roomId } });
+    return res.data.data;
+  },
+
+  createSchedule: async (data: Omit<ClassSchedule, 'id' | 'room'>): Promise<ClassSchedule> => {
+    const res = await api.post<ApiResponse<ClassSchedule>>('/classrooms/schedules', data);
+    return res.data.data;
+  },
+
+  updateSchedule: async (id: string, data: Partial<Omit<ClassSchedule, 'id' | 'room' | 'roomId'>>): Promise<ClassSchedule> => {
+    const res = await api.patch<ApiResponse<ClassSchedule>>(`/classrooms/schedules/${id}`, data);
+    return res.data.data;
+  },
+
+  deleteSchedule: async (id: string): Promise<void> => {
+    await api.delete(`/classrooms/schedules/${id}`);
   },
 };
