@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { REALTIME_EVENTS } from '../services/socket';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, MapPin, RefreshCw, ShieldCheck, UtensilsCrossed, DoorOpen } from 'lucide-react';
+import { ArrowUpRight, BarChart3, MapPin, RefreshCw, ShieldCheck, UtensilsCrossed, DoorOpen } from 'lucide-react';
 import { classroomService } from '../services/classroom.service';
 import { medicalService } from '../services/medical.service';
 import { cafeteriaService } from '../services/cafeteria.service';
 import { usersService } from '../services/users.service';
-import { Emergency, Room, Order, User } from '../types';
+import { analyticsService } from '../services/analytics.service';
+import { CampusAnalytics, Emergency, Room, Order, User } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -28,19 +29,22 @@ export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [analytics, setAnalytics] = useState<CampusAnalytics | null>(null);
 
   const fetchData = useCallback(async () => {
     setRefreshing(true);
-    const [roomsRes, emergenciesRes, ordersRes, peopleRes] = await Promise.allSettled([
+    const [roomsRes, emergenciesRes, ordersRes, peopleRes, analyticsRes] = await Promise.allSettled([
       classroomService.getRooms(),
       medicalService.getActiveEmergencies(),
       cafeteriaService.getOrders(true),
       usersService.getAll(),
+      analyticsService.getOverview(14),
     ]);
     if (roomsRes.status === 'fulfilled') setRooms(roomsRes.value);
     if (emergenciesRes.status === 'fulfilled') setEmergencies(emergenciesRes.value);
     if (ordersRes.status === 'fulfilled') setOrders(ordersRes.value);
     if (peopleRes.status === 'fulfilled') setPeople(peopleRes.value);
+    if (analyticsRes.status === 'fulfilled') setAnalytics(analyticsRes.value);
     setUpdatedAt(new Date());
     setLoading(false);
     setRefreshing(false);
@@ -268,6 +272,27 @@ export const DashboardPage: React.FC = () => {
           </Table>
         )}
       </Card>
+
+      {analytics && (
+        <Card className="mt-6">
+          <CardHeader title="Campus pulse" description="Fourteen-day operational trend, refreshed with the overview." action={<BarChart3 className="w-4 h-4 text-ink-3" />} />
+          <div className="grid gap-4 border-t border-line p-5 sm:grid-cols-3">
+            <div><p className="text-[13px] text-ink-3">Emergencies</p><p className="font-serif text-3xl text-ink mt-1">{analytics.summary.emergencies}</p><p className="text-xs text-ink-3 mt-1">{analytics.summary.acknowledgementRate == null ? 'No acknowledged incidents' : `${Math.round(analytics.summary.acknowledgementRate * 100)}% acknowledged`}</p></div>
+            <div><p className="text-[13px] text-ink-3">Room bookings</p><p className="font-serif text-3xl text-ink mt-1">{analytics.summary.bookings}</p><p className="text-xs text-ink-3 mt-1">Across the selected period</p></div>
+            <div><p className="text-[13px] text-ink-3">Cafeteria revenue</p><p className="font-serif text-3xl text-ink mt-1">{formatCurrency(analytics.summary.cafeteriaRevenue)}</p><p className="text-xs text-ink-3 mt-1">{analytics.summary.cafeteriaOrders} non-cancelled orders</p></div>
+          </div>
+          <div className="border-t border-line px-5 py-4">
+            <div className="flex items-end gap-1 h-32" aria-label="Fourteen-day campus operations trend">
+              {analytics.trend.map(day => {
+                const max = Math.max(...analytics.trend.map(item => item.emergencies + item.bookings + item.cafeteriaOrders), 1);
+                const total = day.emergencies + day.bookings + day.cafeteriaOrders;
+                return <div key={day.date} className="group flex-1 h-full flex flex-col justify-end items-center gap-1" title={`${day.date}: ${total} activity events`}><div className="w-full max-w-6 rounded-t bg-ink/70 group-hover:bg-ink transition-colors" style={{ height: `${Math.max(total ? 8 : 2, (total / max) * 100)}%` }} /><span className="text-[9px] text-ink-4 rotate-45 origin-left mt-1">{day.date.slice(5)}</span></div>;
+              })}
+            </div>
+            <div className="flex justify-between mt-5 text-[11px] text-ink-3"><span>Daily activity · emergencies + bookings + orders</span><span>Last {analytics.range.days} days</span></div>
+          </div>
+        </Card>
+      )}
     </>
   );
 };

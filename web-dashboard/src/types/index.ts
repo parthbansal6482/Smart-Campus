@@ -254,6 +254,26 @@ export interface CafeteriaStats {
   lowStock: { id: string; name: string; stock: number }[];
 }
 
+export interface CampusAnalytics {
+  range: { from: string; to: string; days: number };
+  summary: {
+    emergencies: number;
+    bookings: number;
+    cafeteriaOrders: number;
+    cafeteriaRevenue: number;
+    acknowledgementRate: number | null;
+    averageAcknowledgementMinutes: number | null;
+  };
+  trend: Array<{
+    date: string;
+    emergencies: number;
+    acknowledgedEmergencies: number;
+    bookings: number;
+    cafeteriaOrders: number;
+    cafeteriaRevenue: number;
+  }>;
+}
+
 export interface MenuReview {
   id: string;
   rating: number;
