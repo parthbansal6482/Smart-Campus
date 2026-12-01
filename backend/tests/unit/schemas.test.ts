@@ -7,6 +7,7 @@ import {
   upsertReviewSchema,
 } from '../../src/modules/cafeteria/cafeteria.schema';
 import { emergencyLocationPingSchema, locationTrailQuerySchema } from '../../src/modules/medical-help/medical.schema';
+import { createScheduleSchema, updateScheduleSchema } from '../../src/modules/classrooms/classrooms.schema';
 
 describe('createMenuItemSchema nutrition fields', () => {
   const base = { name: 'Rajma rice', price: 80 };
@@ -72,6 +73,15 @@ describe('locationTrailQuerySchema', () => {
     for (const limit of ['0', '501', 'abc', '1.5']) {
       expect(locationTrailQuerySchema.safeParse({ query: { limit } }).success).toBe(false);
     }
+  });
+});
+
+describe('class schedule schemas', () => {
+  it('accepts a valid recurring class and rejects inverted time ranges', () => {
+    const roomId = '00000000-0000-4000-8000-000000000001';
+    expect(createScheduleSchema.safeParse({ body: { roomId, dayOfWeek: 2, startMinute: 540, endMinute: 600, courseName: 'Algorithms' } }).success).toBe(true);
+    expect(createScheduleSchema.safeParse({ body: { roomId, dayOfWeek: 2, startMinute: 600, endMinute: 540 } }).success).toBe(false);
+    expect(updateScheduleSchema.safeParse({ body: { startMinute: 700, endMinute: 650 } }).success).toBe(false);
   });
 });
 
