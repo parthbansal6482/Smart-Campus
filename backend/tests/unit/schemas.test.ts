@@ -48,11 +48,17 @@ describe('updateMenuItemSchema nutrition fields', () => {
 describe('emergencyLocationPingSchema', () => {
   it('accepts a valid fix', () => {
     expect(emergencyLocationPingSchema.safeParse({ body: { latitude: 12.9, longitude: 77.6, accuracyM: 8 } }).success).toBe(true);
+    expect(
+      emergencyLocationPingSchema.safeParse({
+        body: { latitude: 12.9, longitude: 77.6, clientId: '00000000-0000-4000-8000-000000000001' },
+      }).success
+    ).toBe(true);
   });
 
   it('rejects out-of-range coordinates', () => {
     expect(emergencyLocationPingSchema.safeParse({ body: { latitude: 91, longitude: 0 } }).success).toBe(false);
     expect(emergencyLocationPingSchema.safeParse({ body: { latitude: 0, longitude: -181 } }).success).toBe(false);
+    expect(emergencyLocationPingSchema.safeParse({ body: { latitude: 0, longitude: 0, clientId: 'not-a-uuid' } }).success).toBe(false);
   });
 });
 

@@ -13,7 +13,7 @@ The repository CI workflow runs migrations against a disposable PostgreSQL 16 se
 
 - **Auth & RBAC**: JWT-based authentication with role-based access control (`STUDENT`, `FACULTY`, `STAFF`, `ADMIN`, `RESPONDER`).
 - **Smart Classroom Management**: Building & room management, room occupancy, equipment control (AC, projector), and reservation conflict prevention.
-- **Emergency Health Assistance**: One-tap emergency dispatch, nearest building geolocation computation, live responder location streaming via WebSockets.
+- **Emergency Health Assistance**: One-tap emergency dispatch, nearest building geolocation computation, live responder location streaming via WebSockets, retry-safe location pings and bounded offline replay from the mobile app.
 - **Smart Cafeteria Ordering**: Menu management, order placement (pickup / dine-in), inventory status, and real-time kitchen notifications.
 - **Security & Reliability**: Helmet, CORS, rate limiting, centralized error handling, and Zod validation.
 
@@ -63,3 +63,9 @@ npm run dev
 - **Classrooms:** `GET /api/v1/classrooms/buildings`, `GET /api/v1/classrooms/rooms`, `POST /api/v1/classrooms/bookings`, `PATCH /api/v1/classrooms/rooms/:id/facilities`
 - **Emergency:** `POST /api/v1/emergency/trigger`, `GET /api/v1/emergency/active`, `PATCH /api/v1/emergency/:id/status`
 - **Cafeteria:** `GET /api/v1/cafeteria/menu`, `POST /api/v1/cafeteria/orders`, `PATCH /api/v1/cafeteria/orders/:id/status`
+
+Emergency location updates accept an optional client-generated `clientId`. The mobile app queues up to 120 fixes in AsyncStorage when connectivity is unavailable, replays them in order, and safely retries the same fix without creating duplicate trail points. Deploy the accompanying Prisma migration before enabling this build:
+
+```bash
+npm run db:migrate:deploy
+```
