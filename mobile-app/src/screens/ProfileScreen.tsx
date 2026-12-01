@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Bell, CalendarDays, KeyRound, LogOut, Pencil, Pill, Phone, ReceiptText, ShieldCheck } from 'lucide-react-native';
+import { Activity, Bell, CalendarDays, KeyRound, LogOut, Pencil, Pill, Phone, ReceiptText, ShieldCheck } from 'lucide-react-native';
 import { useAuthStore } from '../store/authStore';
 import { AppText } from '../components/AppText';
 import { Card } from '../components/Card';
@@ -115,6 +115,12 @@ export const ProfileScreen: React.FC = () => {
           title="Food orders"
           subtitle="Track current and past orders"
           onPress={() => navigation.navigate('Orders')}
+        />
+        <ListItem
+          icon={icon(Activity)}
+          title="All activity"
+          subtitle="One timeline for every campus service"
+          onPress={() => navigation.navigate('History')}
           last
         />
       </ListGroup>

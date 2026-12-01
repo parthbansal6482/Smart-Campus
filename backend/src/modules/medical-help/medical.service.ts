@@ -429,6 +429,14 @@ export class MedicalService {
     // Placing the order reserved stock, which everyone browsing the pharmacy sees.
     publishChange('medicines', { all: true }, 'updated', orderItemsData.map(i => i.medicineId));
 
+    await recordAudit({
+      actorId: userId,
+      action: 'medicine_order.create',
+      targetType: 'MedicineOrder',
+      targetId: order.id,
+      metadata: { orderNumber: order.orderNumber, status: order.status },
+    });
+
     return order;
   }
 
@@ -486,6 +494,14 @@ export class MedicalService {
     if (status === MedicineOrderStatus.CANCELLED) {
       publishChange('medicines', { all: true }, 'updated', existing.items.map(i => i.medicineId));
     }
+
+    await recordAudit({
+      actorId: actor.userId,
+      action: 'medicine_order.status_change',
+      targetType: 'MedicineOrder',
+      targetId: order.id,
+      metadata: { from: existing.status, to: order.status },
+    });
 
     return order;
   }

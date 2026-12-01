@@ -15,6 +15,7 @@ import { BookingsScreen } from '../screens/BookingsScreen';
 import { HealthRequestsScreen } from '../screens/HealthRequestsScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { SessionsScreen } from '../screens/SessionsScreen';
+import { HistoryScreen } from '../screens/HistoryScreen';
 import '../store/campusStore';
 import { useAuthStore } from '../store/authStore';
 import { colors, fonts } from '../theme';
@@ -50,6 +51,7 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="HealthRequests" component={HealthRequestsScreen} options={{ title: 'Pharmacy & requests' }} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
           <Stack.Screen name="Sessions" component={SessionsScreen} options={{ title: 'Signed-in devices' }} />
+          <Stack.Screen name="History" component={HistoryScreen} options={{ title: 'History' }} />
           <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: 'Orders' }} />
           <Stack.Screen
             name="EmergencyModal"

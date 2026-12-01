@@ -17,6 +17,7 @@ import { uploadRoutes } from './modules/uploads/uploads.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { settingsRoutes } from './modules/settings/settings.routes';
 import { analyticsRoutes } from './modules/analytics/analytics.routes';
+import { historyRoutes } from './modules/history/history.routes';
 import { sendSuccess } from './utils/response';
 import { NotFoundError } from './utils/errors';
 import { config } from './config';
@@ -55,7 +56,9 @@ export const createApp = (): Application => {
     })
   );
 
-  app.use(morgan(config.isProduction ? 'combined' : 'dev'));
+  app.use(morgan(config.isProduction ? 'combined' : 'dev', {
+    skip: (req, res) => req.path === '/health' || req.path === '/ready' || (!config.isProduction && res.statusCode === 304),
+  }));
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
@@ -130,6 +133,7 @@ export const createApp = (): Application => {
   app.use('/api/v1/audit-logs', auditRoutes);
   app.use('/api/v1/settings', settingsRoutes);
   app.use('/api/v1/analytics', analyticsRoutes);
+  app.use('/api/v1/history', historyRoutes);
 
   // 404 handler
   app.use('*', (req: Request, res: Response, next) => {

@@ -6,6 +6,7 @@ import { emitMenuChanged, emitReviewsChanged } from './cafeteria.events';
 import { ORDER_FLOW, averageRating, canTransition, isValidPickupTime, isWithinOpeningHours } from './orderRules';
 import { notifyUser, notifyRoles } from '../../services/notification.service';
 import { getSocketIO } from '../../sockets/socket.server';
+import { recordAudit } from '../../utils/audit';
 
 const orderInclude = {
   user: { select: { id: true, name: true, email: true, phone: true } },
@@ -426,6 +427,14 @@ export class CafeteriaService {
       data: { orderId: order.id },
     }).catch(() => undefined);
 
+    await recordAudit({
+      actorId: userId,
+      action: 'cafeteria_order.create',
+      targetType: 'Order',
+      targetId: order.id,
+      metadata: { orderNumber: order.orderNumber, status: order.status },
+    });
+
     return order;
   }
 
@@ -511,6 +520,14 @@ export class CafeteriaService {
         data: { orderId: id, status },
       }).catch(() => undefined);
     }
+
+    await recordAudit({
+      actorId: actor.userId,
+      action: 'cafeteria_order.status_change',
+      targetType: 'Order',
+      targetId: updated.id,
+      metadata: { from: order.status, to: updated.status },
+    });
 
     return updated;
   }

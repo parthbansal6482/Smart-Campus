@@ -225,6 +225,7 @@ export type RootStackParamList = {
   HealthRequests: undefined;
   Notifications: undefined;
   Sessions: undefined;
+  History: undefined;
 };
 
 export type MainTabParamList = {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Bell, LayoutGrid, DoorOpen, FileClock, HeartPulse, UtensilsCrossed, Users, Settings, LogOut, LucideIcon } from 'lucide-react';
+import { Bell, LayoutGrid, DoorOpen, FileClock, HeartPulse, UtensilsCrossed, Users, Settings, LogOut, LucideIcon, Activity } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { Role } from '../../types';
 import { cn } from '../../lib/utils';
@@ -16,7 +16,10 @@ interface NavItem {
 
 const sections: { title?: string; items: NavItem[] }[] = [
   {
-    items: [{ label: 'Notifications', path: '/notifications', icon: Bell, roles: ['ADMIN', 'FACULTY', 'MEDICAL_STAFF', 'AMBULANCE_RESPONDER', 'CAFETERIA_STAFF'] }],
+    items: [
+      { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['ADMIN', 'FACULTY', 'MEDICAL_STAFF', 'AMBULANCE_RESPONDER', 'CAFETERIA_STAFF'] },
+      { label: 'History', path: '/history', icon: Activity, roles: ['ADMIN', 'FACULTY', 'MEDICAL_STAFF', 'AMBULANCE_RESPONDER', 'CAFETERIA_STAFF'] },
+    ],
   },
   {
     items: [{ label: 'Overview', path: '/', icon: LayoutGrid, roles: ['ADMIN'] }],

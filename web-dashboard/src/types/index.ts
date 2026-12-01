@@ -268,6 +268,15 @@ export interface ApiResponse<T = any> {
   data: T;
 }
 
+export interface HistoryEntry {
+  id: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  metadata?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface CafeteriaStats {
   today: {
     orders: number;
