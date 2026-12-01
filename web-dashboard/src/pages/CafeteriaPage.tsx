@@ -129,6 +129,8 @@ export const CafeteriaPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [collectTarget, setCollectTarget] = useState<Order | null>(null);
+  const [collectToken, setCollectToken] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | MenuCategory>('ALL');
   const [form, setForm] = useState<MenuForm | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -280,6 +282,11 @@ export const CafeteriaPage: React.FC = () => {
   const unavailableCount = menu.filter(m => !m.isAvailable && !m.isArchived).length;
 
   const advanceOrder = async (order: Order, status: OrderStatus) => {
+    if (status === 'COLLECTED') {
+      setCollectTarget(order);
+      setCollectToken('');
+      return;
+    }
     setBusyId(order.id);
     try {
       const updated = await cafeteriaService.updateOrderStatus(order.id, status);
@@ -291,6 +298,21 @@ export const CafeteriaPage: React.FC = () => {
     } finally {
       setBusyId(null);
       setCancelTarget(null);
+    }
+  };
+
+  const collectOrder = async () => {
+    if (!collectTarget) return;
+    setBusyId(collectTarget.id);
+    try {
+      const updated = await cafeteriaService.collectOrder(collectTarget.id, collectToken);
+      setOrders(prev => prev.map(order => (order.id === updated.id ? updated : order)));
+      toast.success(`${collectTarget.orderToken} collected`);
+      setCollectTarget(null);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'The token did not match this order.'));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -946,6 +968,17 @@ export const CafeteriaPage: React.FC = () => {
         onConfirm={() => removeTarget && removeItem(removeTarget)}
         onCancel={() => setRemoveTarget(null)}
       />
+
+      <Modal
+        isOpen={!!collectTarget}
+        onClose={() => setCollectTarget(null)}
+        title="Verify pickup"
+        description={collectTarget ? `Ask the customer to show the token for ${collectTarget.orderToken}.` : ''}
+        footer={<><Button variant="ghost" onClick={() => setCollectTarget(null)}>Cancel</Button><Button onClick={collectOrder} isLoading={busyId === collectTarget?.id} disabled={!collectToken.trim()}>Verify & collect</Button></>}
+        size="sm"
+      >
+        <Input label="Customer order token" placeholder="#ORD-0001" value={collectToken} onChange={event => setCollectToken(event.target.value)} autoFocus onKeyDown={event => { if (event.key === 'Enter' && collectToken.trim()) void collectOrder(); }} />
+      </Modal>
 
       <Modal
         isOpen={!!reviewsFor}

@@ -86,4 +86,9 @@ export const cafeteriaService = {
     const res = await api.patch<ApiResponse<Order>>(`/cafeteria/orders/${id}/status`, { status });
     return res.data.data;
   },
+
+  collectOrder: async (id: string, orderToken: string): Promise<Order> => {
+    const res = await api.post<ApiResponse<Order>>(`/cafeteria/orders/${id}/collect`, { orderToken });
+    return res.data.data;
+  },
 };
