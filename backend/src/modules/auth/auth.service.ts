@@ -26,6 +26,7 @@ const publicUserSelect = {
   phone: true,
   isActive: true,
   emailVerifiedAt: true,
+  verificationRequired: true,
   createdAt: true,
 } as const;
 
@@ -80,6 +81,7 @@ export class AuthService {
         passwordHash,
         role: Role.STUDENT,
         phone: input.phone,
+        verificationRequired: true,
       },
       select: publicUserSelect,
     });

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { classroomsController } from './classrooms.controller';
-import { authenticate, requireRoles } from '../../middleware/authGuard';
+import { authenticate, requireRoles, requireVerifiedEmail } from '../../middleware/authGuard';
 import { validate } from '../../middleware/validate';
 import {
   createBuildingSchema,
@@ -39,7 +39,7 @@ router.delete('/schedules/:id', requireRoles(Role.ADMIN), classroomsController.d
 
 // Bookings
 router.get('/bookings', classroomsController.getBookings);
-router.post('/bookings', validate(createBookingSchema), classroomsController.createBooking);
+router.post('/bookings', requireVerifiedEmail, validate(createBookingSchema), classroomsController.createBooking);
 router.patch('/bookings/:id/status', validate(updateBookingStatusSchema), classroomsController.updateBookingStatus);
 
 export const classroomRoutes = router;

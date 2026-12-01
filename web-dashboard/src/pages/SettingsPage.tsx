@@ -125,10 +125,10 @@ export const SettingsPage: React.FC = () => {
           <CardHeader title="Email ownership" description="A verified address protects account recovery and campus notifications." />
           <CardBody className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="text-sm text-ink">{user?.emailVerifiedAt ? 'Email verified' : 'Email verification pending'}</p>
-              <p className="text-[13px] text-ink-3 mt-1">{user?.emailVerifiedAt ? `Verified on ${new Date(user.emailVerifiedAt).toLocaleDateString()}.` : 'Check your inbox for a 24-hour verification link.'}</p>
+              <p className="text-sm text-ink">{user?.emailVerifiedAt ? 'Email verified' : user?.verificationRequired ? 'Email verification pending' : 'Verification not required for this account'}</p>
+              <p className="text-[13px] text-ink-3 mt-1">{user?.emailVerifiedAt ? `Verified on ${new Date(user.emailVerifiedAt).toLocaleDateString()}.` : user?.verificationRequired ? 'Check your inbox for a 24-hour verification link.' : 'This account was provisioned by campus administration.'}</p>
             </div>
-            {!user?.emailVerifiedAt && <Button size="sm" variant="secondary" isLoading={resendingVerification} onClick={async () => { setResendingVerification(true); try { await authService.resendVerification(); toast.success('A fresh verification link is on its way'); } catch (err) { toast.error(getErrorMessage(err, 'Couldn’t send a verification link.')); } finally { setResendingVerification(false); } }}>Resend link</Button>}
+            {!user?.emailVerifiedAt && user?.verificationRequired && <Button size="sm" variant="secondary" isLoading={resendingVerification} onClick={async () => { setResendingVerification(true); try { await authService.resendVerification(); toast.success('A fresh verification link is on its way'); } catch (err) { toast.error(getErrorMessage(err, 'Couldn’t send a verification link.')); } finally { setResendingVerification(false); } }}>Resend link</Button>}
           </CardBody>
         </Card>
 

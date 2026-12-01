@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { cafeteriaController } from './cafeteria.controller';
-import { authenticate, authenticateOptional, requireRoles } from '../../middleware/authGuard';
+import { authenticate, authenticateOptional, requireRoles, requireVerifiedEmail } from '../../middleware/authGuard';
 import { validate } from '../../middleware/validate';
 import {
   createMenuItemSchema,
@@ -36,7 +36,7 @@ router.patch('/offers/:id', requireRoles(Role.CAFETERIA_STAFF, Role.ADMIN), vali
 
 // Reviews (customers; posting requires a collected order containing the dish)
 router.get('/menu/:id/reviews/mine', cafeteriaController.getMyReview);
-router.put('/menu/:id/reviews/mine', validate(upsertReviewSchema), cafeteriaController.upsertReview);
+router.put('/menu/:id/reviews/mine', requireVerifiedEmail, validate(upsertReviewSchema), cafeteriaController.upsertReview);
 router.delete('/menu/:id/reviews/mine', cafeteriaController.deleteMyReview);
 
 // Moderation (Staff & Admin)
@@ -49,7 +49,7 @@ router.get('/stats', requireRoles(Role.CAFETERIA_STAFF, Role.ADMIN), cafeteriaCo
 router.get('/orders', cafeteriaController.getOrders);
 router.get('/orders/:id', cafeteriaController.getOrderById);
 router.get('/orders/:id/reorder', cafeteriaController.getReorderLines);
-router.post('/orders', validate(createOrderSchema), cafeteriaController.createOrder);
+router.post('/orders', requireVerifiedEmail, validate(createOrderSchema), cafeteriaController.createOrder);
 router.patch('/orders/:id/status', validate(updateOrderStatusSchema), cafeteriaController.updateOrderStatus);
 router.post('/orders/:id/collect', requireRoles(Role.CAFETERIA_STAFF, Role.ADMIN), validate(collectOrderSchema), cafeteriaController.collectOrder);
 

@@ -14,6 +14,7 @@ export interface User {
   phone?: string;
   isActive: boolean;
   emailVerifiedAt?: string;
+  verificationRequired?: boolean;
   createdAt: string;
 }
 
@@ -269,6 +270,7 @@ export interface CampusAnalytics {
   summary: {
     emergencies: number;
     bookings: number;
+    bookingHours: number;
     cafeteriaOrders: number;
     cafeteriaRevenue: number;
     acknowledgementRate: number | null;
@@ -279,6 +281,7 @@ export interface CampusAnalytics {
     emergencies: number;
     acknowledgedEmergencies: number;
     bookings: number;
+    bookingHours: number;
     cafeteriaOrders: number;
     cafeteriaRevenue: number;
   }>;

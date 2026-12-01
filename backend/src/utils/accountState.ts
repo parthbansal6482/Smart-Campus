@@ -4,6 +4,8 @@ import { prisma } from '../config/db';
 export interface AccountState {
   role: Role;
   isActive: boolean;
+  emailVerifiedAt: Date | null;
+  verificationRequired: boolean;
 }
 
 // A signed token only proves who someone was when it was issued. The role and active flag are
@@ -15,9 +17,9 @@ const cache = new Map<string, AccountState & { at: number }>();
 
 export const getAccountState = async (userId: string): Promise<AccountState | null> => {
   const hit = cache.get(userId);
-  if (hit && Date.now() - hit.at < TTL_MS) return { role: hit.role, isActive: hit.isActive };
+  if (hit && Date.now() - hit.at < TTL_MS) return { role: hit.role, isActive: hit.isActive, emailVerifiedAt: hit.emailVerifiedAt, verificationRequired: hit.verificationRequired };
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true, emailVerifiedAt: true, verificationRequired: true } });
   if (!user) {
     cache.delete(userId);
     return null;

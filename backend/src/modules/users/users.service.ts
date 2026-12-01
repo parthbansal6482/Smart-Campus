@@ -17,6 +17,8 @@ const publicUserSelect = {
   role: true,
   phone: true,
   isActive: true,
+  emailVerifiedAt: true,
+  verificationRequired: true,
   createdAt: true,
 } as const;
 

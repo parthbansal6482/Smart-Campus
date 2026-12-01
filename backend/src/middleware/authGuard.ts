@@ -68,6 +68,14 @@ export const requireRoles = (...allowedRoles: Role[]) => {
   };
 };
 
+/** Blocks non-emergency resource mutations for newly self-registered accounts until email ownership is proven. */
+export const requireVerifiedEmail = async (req: Request, _res: Response, next: NextFunction) => {
+  if (!req.user) return next(new UnauthorizedError('Authentication required'));
+  const state = await getAccountState(req.user.userId);
+  if (state?.verificationRequired && !state.emailVerifiedAt) return next(new ForbiddenError('Verify your email before using this feature'));
+  return next();
+};
+
 /**
  * Guards a route that should only be reachable by the resource's owner, or
  * by one of the given elevated roles (typically ADMIN, or the relevant staff

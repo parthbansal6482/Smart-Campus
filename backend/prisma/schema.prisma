@@ -120,6 +120,7 @@ model User {
   role                Role          @default(STUDENT)
   phone               String?
   emailVerifiedAt     DateTime?     @map("email_verified_at")
+  verificationRequired Boolean     @default(false) @map("verification_required")
   isActive            Boolean       @default(true) @map("is_active")
   expoPushToken       String?       @map("expo_push_token")
   failedLoginAttempts Int           @default(0) @map("failed_login_attempts")
@@ -306,6 +307,7 @@ model Booking {
   @@index([roomId, startTime, endTime])
   @@index([userId])
   @@index([status])
+  @@index([createdAt, status])
   @@map("bookings")
 }
 
