@@ -12,6 +12,7 @@ export interface User {
   email: string;
   role: Role;
   phone?: string;
+  emailVerifiedAt?: string;
   createdAt: string;
 }
 

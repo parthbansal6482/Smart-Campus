@@ -45,6 +45,10 @@ export const authService = {
     await api.post('/auth/forgot-password', { email });
   },
 
+  resendVerification: async (): Promise<void> => {
+    await api.post('/auth/resend-verification');
+  },
+
   getSessions: async (): Promise<AuthSession[]> => {
     const res = await api.get<{ success: boolean; data: AuthSession[] }>('/auth/sessions');
     return res.data.data;
