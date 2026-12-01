@@ -217,7 +217,11 @@ export class MedicalService {
   }
 
   // --- EMERGENCY LOCATION TRACKING ---
-  async recordLocationPing(emergencyId: string, userId: string, fix: { latitude: number; longitude: number; accuracyM?: number }) {
+  async recordLocationPing(
+    emergencyId: string,
+    userId: string,
+    fix: { latitude: number; longitude: number; accuracyM?: number; clientId?: string }
+  ) {
     const emergency = await prisma.emergency.findUnique({ where: { id: emergencyId } });
     if (!emergency) throw new NotFoundError('Emergency incident not found');
     if (emergency.userId !== userId) throw new ForbiddenError('Only the reporter can share location for this incident');
@@ -227,6 +231,14 @@ export class MedicalService {
     }
     if (!locationPingThrottle.tryAcquire(emergencyId)) {
       throw new TooManyRequestsError('Location updates are limited to one per second');
+    }
+
+    if (fix.clientId) {
+      const existing = await prisma.emergencyLocationPing.findUnique({ where: { clientId: fix.clientId } });
+      if (existing) {
+        locationPingThrottle.release(emergencyId);
+        return existing;
+      }
     }
 
     const [ping] = await prisma.$transaction([

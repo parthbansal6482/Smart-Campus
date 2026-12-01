@@ -320,6 +320,7 @@ model Emergency {
 // Emergency.latitude/longitude stay as the initial fix; these are the trail.
 model EmergencyLocationPing {
   id          String   @id @default(uuid())
+  clientId    String?  @unique @map("client_id")
   emergencyId String   @map("emergency_id")
   latitude    Float
   longitude   Float

@@ -18,6 +18,7 @@ export const emergencyLocationPingSchema = z.object({
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     accuracyM: z.number().min(0).max(100_000).optional(),
+    clientId: z.string().uuid().optional(),
   }),
 });
 

@@ -67,6 +67,7 @@ export interface Emergency {
 
 export interface EmergencyLocationPing {
   id: string;
+  clientId?: string;
   emergencyId: string;
   latitude: number;
   longitude: number;

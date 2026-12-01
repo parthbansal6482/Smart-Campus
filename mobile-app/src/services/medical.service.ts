@@ -34,7 +34,7 @@ export const medicalService = {
 
   sendEmergencyLocation: async (
     emergencyId: string,
-    fix: { latitude: number; longitude: number; accuracyM?: number }
+    fix: { latitude: number; longitude: number; accuracyM?: number; clientId?: string }
   ): Promise<EmergencyLocationPing> => {
     const res = await api.post<{ success: boolean; data: EmergencyLocationPing }>(
       `/medical-help/emergencies/${emergencyId}/location`,
