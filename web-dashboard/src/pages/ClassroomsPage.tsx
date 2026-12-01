@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Clock3, DoorOpen, Plus, Search } from 'lucide-react';
 import { classroomService } from '../services/classroom.service';
 import { REALTIME_EVENTS } from '../services/socket';
-import { ClassSchedule, Room, Booking, BookingStatus } from '../types';
+import { Building, ClassSchedule, Room, Booking, BookingStatus } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -38,8 +38,12 @@ interface ScheduleForm {
   courseName: string;
 }
 
+interface BuildingForm { id?: string; name: string; code: string; latitude: string; longitude: string; floorCount: string }
+interface RoomForm { id?: string; buildingId: string; roomNumber: string; floor: string; capacity: string; hasAC: boolean; hasProjector: boolean }
+
 export const ClassroomsPage: React.FC = () => {
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [buildingRecords, setBuildingRecords] = useState<Building[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [schedules, setSchedules] = useState<ClassSchedule[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,14 +57,19 @@ export const ClassroomsPage: React.FC = () => {
   const [scheduleForm, setScheduleForm] = useState<ScheduleForm | null>(null);
   const [scheduleDeleteTarget, setScheduleDeleteTarget] = useState<ClassSchedule | null>(null);
   const [scheduleSaving, setScheduleSaving] = useState(false);
+  const [buildingForm, setBuildingForm] = useState<BuildingForm | null>(null);
+  const [roomForm, setRoomForm] = useState<RoomForm | null>(null);
+  const [inventorySaving, setInventorySaving] = useState(false);
 
   const loadData = useCallback(async () => {
     const [roomsRes, bookingsRes] = await Promise.allSettled([
       classroomService.getRooms(),
       classroomService.getBookings(true),
     ]);
+    const buildingRes = await classroomService.getBuildings().catch(() => null);
     if (roomsRes.status === 'fulfilled') setRooms(roomsRes.value);
     if (bookingsRes.status === 'fulfilled') setBookings(bookingsRes.value);
+    if (buildingRes) setBuildingRecords(buildingRes);
     const schedulesRes = await classroomService.getSchedules().catch(() => null);
     if (schedulesRes) setSchedules(schedulesRes);
     setLoading(false);
@@ -166,6 +175,33 @@ export const ClassroomsPage: React.FC = () => {
     }
   };
 
+  const saveBuilding = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!buildingForm) return;
+    setInventorySaving(true);
+    try {
+      const payload = { name: buildingForm.name.trim(), code: buildingForm.code.trim().toUpperCase(), latitude: Number(buildingForm.latitude), longitude: Number(buildingForm.longitude), floorCount: Number(buildingForm.floorCount) };
+      const saved = buildingForm.id ? null : await classroomService.createBuilding(payload);
+      if (saved) setBuildingRecords(prev => [...prev, saved].sort((a, b) => a.name.localeCompare(b.name)));
+      if (saved) toast.success(`${saved.name} added`);
+      setBuildingForm(null);
+    } catch (err) { toast.error(getErrorMessage(err, 'Couldn’t save the building.')); } finally { setInventorySaving(false); }
+  };
+
+  const saveRoom = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!roomForm) return;
+    setInventorySaving(true);
+    try {
+      const payload = { roomNumber: roomForm.roomNumber.trim(), floor: Number(roomForm.floor), capacity: Number(roomForm.capacity) };
+      const saved = roomForm.id ? await classroomService.updateRoom(roomForm.id, payload) : await classroomService.createRoom({ ...payload, buildingId: roomForm.buildingId, hasAC: roomForm.hasAC, hasProjector: roomForm.hasProjector });
+      const building = buildingRecords.find(item => item.id === (roomForm.id ? saved.buildingId : roomForm.buildingId));
+      setRooms(prev => roomForm.id ? prev.map(room => room.id === saved.id ? { ...room, ...saved, building: saved.building || building } : room) : [...prev, { ...saved, building: saved.building || building }]);
+      toast.success(roomForm.id ? 'Room details updated' : 'Room added');
+      setRoomForm(null);
+    } catch (err) { toast.error(getErrorMessage(err, 'Couldn’t save the room.')); } finally { setInventorySaving(false); }
+  };
+
   const freeCount = rooms.filter(r => !r.isOccupied).length;
 
   return (
@@ -178,7 +214,7 @@ export const ClassroomsPage: React.FC = () => {
             ? 'Room availability, equipment and bookings across campus.'
             : `${rooms.length} rooms across ${buildings.length} ${buildings.length === 1 ? 'building' : 'buildings'} · ${freeCount} free right now`
         }
-        actions={section === 'schedule' ? <Button size="sm" onClick={() => setScheduleForm({ roomId: rooms[0]?.id || '', dayOfWeek: '1', startTime: '09:00', endTime: '10:00', courseName: '' })} disabled={rooms.length === 0}><Plus className="w-4 h-4" /> Add recurring class</Button> : undefined}
+        actions={section === 'schedule' ? <Button size="sm" onClick={() => setScheduleForm({ roomId: rooms[0]?.id || '', dayOfWeek: '1', startTime: '09:00', endTime: '10:00', courseName: '' })} disabled={rooms.length === 0}><Plus className="w-4 h-4" /> Add recurring class</Button> : section === 'rooms' ? <div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => setBuildingForm({ name: '', code: '', latitude: '', longitude: '', floorCount: '1' })}><Plus className="w-4 h-4" /> Building</Button><Button size="sm" onClick={() => setRoomForm({ buildingId: buildingRecords[0]?.id || '', roomNumber: '', floor: '1', capacity: '30', hasAC: true, hasProjector: true })} disabled={buildingRecords.length === 0}><Plus className="w-4 h-4" /> Room</Button></div> : undefined}
       />
 
       <Tabs
@@ -285,6 +321,7 @@ export const ClassroomsPage: React.FC = () => {
                       >
                         {room.isOccupied ? 'Mark free' : 'Mark in use'}
                       </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setRoomForm({ id: room.id, buildingId: room.buildingId, roomNumber: room.roomNumber, floor: String(room.floor), capacity: String(room.capacity), hasAC: room.hasAC, hasProjector: room.hasProjector })}>Edit</Button>
                     </TD>
                   </TR>
                 ))}
@@ -414,6 +451,14 @@ export const ClassroomsPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-3"><Input label="Starts" type="time" value={scheduleForm.startTime} onChange={event => setScheduleForm({ ...scheduleForm, startTime: event.target.value })} required /><Input label="Ends" type="time" value={scheduleForm.endTime} onChange={event => setScheduleForm({ ...scheduleForm, endTime: event.target.value })} required /></div>
           <Input label="Course or class name" placeholder="e.g. Data structures" value={scheduleForm.courseName} onChange={event => setScheduleForm({ ...scheduleForm, courseName: event.target.value })} />
         </form>}
+      </Modal>
+
+      <Modal isOpen={!!buildingForm} onClose={() => setBuildingForm(null)} title="Add building" description="Register a campus building before adding its rooms." footer={<><Button variant="ghost" onClick={() => setBuildingForm(null)}>Cancel</Button><Button type="submit" form="building-form" isLoading={inventorySaving}>Save building</Button></>}>
+        {buildingForm && <form id="building-form" onSubmit={saveBuilding} className="space-y-4"><div className="grid grid-cols-2 gap-3"><Input label="Building name" value={buildingForm.name} onChange={e => setBuildingForm({ ...buildingForm, name: e.target.value })} required /><Input label="Code" value={buildingForm.code} onChange={e => setBuildingForm({ ...buildingForm, code: e.target.value })} required /></div><div className="grid grid-cols-2 gap-3"><Input label="Latitude" type="number" step="any" value={buildingForm.latitude} onChange={e => setBuildingForm({ ...buildingForm, latitude: e.target.value })} required /><Input label="Longitude" type="number" step="any" value={buildingForm.longitude} onChange={e => setBuildingForm({ ...buildingForm, longitude: e.target.value })} required /></div><Input label="Floors" type="number" min="1" value={buildingForm.floorCount} onChange={e => setBuildingForm({ ...buildingForm, floorCount: e.target.value })} required /></form>}
+      </Modal>
+
+      <Modal isOpen={!!roomForm} onClose={() => setRoomForm(null)} title={roomForm?.id ? 'Edit room details' : 'Add room'} description="Keep room identity and capacity aligned with the physical campus." footer={<><Button variant="ghost" onClick={() => setRoomForm(null)}>Cancel</Button><Button type="submit" form="room-form" isLoading={inventorySaving}>Save room</Button></>}>
+        {roomForm && <form id="room-form" onSubmit={saveRoom} className="space-y-4"><Select label="Building" value={roomForm.buildingId} onChange={e => setRoomForm({ ...roomForm, buildingId: e.target.value })} disabled={!!roomForm.id}>{buildingRecords.map(building => <option key={building.id} value={building.id}>{building.code} · {building.name}</option>)}</Select><div className="grid grid-cols-2 gap-3"><Input label="Room number" value={roomForm.roomNumber} onChange={e => setRoomForm({ ...roomForm, roomNumber: e.target.value })} required /><Input label="Floor" type="number" min="0" value={roomForm.floor} onChange={e => setRoomForm({ ...roomForm, floor: e.target.value })} required /></div><Input label="Capacity" type="number" min="1" value={roomForm.capacity} onChange={e => setRoomForm({ ...roomForm, capacity: e.target.value })} required />{!roomForm.id && <div className="flex gap-4 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={roomForm.hasAC} onChange={e => setRoomForm({ ...roomForm, hasAC: e.target.checked })} /> Air conditioning</label><label className="flex items-center gap-2"><input type="checkbox" checked={roomForm.hasProjector} onChange={e => setRoomForm({ ...roomForm, hasProjector: e.target.checked })} /> Projector</label></div>}</form>}
       </Modal>
     </>
   );

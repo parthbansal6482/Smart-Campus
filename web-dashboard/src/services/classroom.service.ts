@@ -22,6 +22,21 @@ export const classroomService = {
     return res.data.data;
   },
 
+  createBuilding: async (data: Pick<Building, 'name' | 'code' | 'latitude' | 'longitude' | 'floorCount'>): Promise<Building> => {
+    const res = await api.post<ApiResponse<Building>>('/classrooms/buildings', data);
+    return res.data.data;
+  },
+
+  createRoom: async (data: { buildingId: string; roomNumber: string; floor: number; capacity: number; hasAC: boolean; hasProjector: boolean }): Promise<Room> => {
+    const res = await api.post<ApiResponse<Room>>('/classrooms/rooms', data);
+    return res.data.data;
+  },
+
+  updateRoom: async (id: string, data: { roomNumber?: string; floor?: number; capacity?: number }): Promise<Room> => {
+    const res = await api.patch<ApiResponse<Room>>(`/classrooms/rooms/${id}`, data);
+    return res.data.data;
+  },
+
   getBookings: async (all = true): Promise<Booking[]> => {
     const res = await api.get<ApiResponse<Booking[]>>('/classrooms/bookings', { params: { all } });
     return res.data.data;
