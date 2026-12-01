@@ -49,6 +49,21 @@ export interface Booking {
   room?: Room;
 }
 
+export type RoomCalendarSlotStatus = 'FREE' | 'BOOKED' | 'CLASS_SCHEDULED' | 'PAST';
+export interface RoomCalendarSlot {
+  startMinute: number;
+  endMinute: number;
+  label: string;
+  status: RoomCalendarSlotStatus;
+  booking: { id: string; status: Booking['status'] } | null;
+}
+export interface RoomCalendar {
+  date: string;
+  timezone: string;
+  slots: Array<{ startMinute: number; endMinute: number; label: string }>;
+  rooms: Array<Room & { slots: RoomCalendarSlot[] }>;
+}
+
 export type EmergencyTag = 'FAINTED' | 'INJURY' | 'ALLERGIC_REACTION' | 'OTHER';
 export type EmergencyStatus = 'REPORTED' | 'ASSIGNED' | 'ON_THE_WAY' | 'ARRIVED' | 'HANDLED' | 'CANCELLED';
 

@@ -1,5 +1,5 @@
 import { api } from './api';
-import { ApiResponse, Building, ClassSchedule, Room, Booking, BookingStatus } from '../types';
+import { ApiResponse, Building, ClassSchedule, Room, Booking, BookingStatus, RoomCalendar } from '../types';
 
 export const classroomService = {
   getBuildings: async (): Promise<Building[]> => {
@@ -39,6 +39,16 @@ export const classroomService = {
 
   getBookings: async (all = true): Promise<Booking[]> => {
     const res = await api.get<ApiResponse<Booking[]>>('/classrooms/bookings', { params: { all } });
+    return res.data.data;
+  },
+
+  getCalendar: async (date: string, params?: { buildingId?: string; roomId?: string }): Promise<RoomCalendar> => {
+    const res = await api.get<ApiResponse<RoomCalendar>>('/classrooms/calendar', { params: { date, ...params } });
+    return res.data.data;
+  },
+
+  createSlotBooking: async (data: { roomId: string; bookingDate: string; slotStartMinute: number; purpose?: string }): Promise<Booking> => {
+    const res = await api.post<ApiResponse<Booking>>('/classrooms/bookings/slot', data);
     return res.data.data;
   },
 

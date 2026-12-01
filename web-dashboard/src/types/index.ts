@@ -74,6 +74,21 @@ export interface Booking {
   user?: User;
 }
 
+export type RoomCalendarSlotStatus = 'FREE' | 'BOOKED' | 'CLASS_SCHEDULED' | 'PAST';
+export interface RoomCalendarSlot {
+  startMinute: number;
+  endMinute: number;
+  label: string;
+  status: RoomCalendarSlotStatus;
+  booking: { id: string; status: BookingStatus } | null;
+}
+export interface RoomCalendar {
+  date: string;
+  timezone: string;
+  slots: Array<{ startMinute: number; endMinute: number; label: string }>;
+  rooms: Array<Room & { slots: RoomCalendarSlot[] }>;
+}
+
 export interface ClassSchedule {
   id: string;
   roomId: string;

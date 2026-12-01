@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Clock3, DoorOpen, Plus, Search } from 'lucide-react';
 import { classroomService } from '../services/classroom.service';
 import { REALTIME_EVENTS } from '../services/socket';
-import { Building, ClassSchedule, Room, Booking, BookingStatus } from '../types';
+import { Building, ClassSchedule, Room, Booking, BookingStatus, RoomCalendar, RoomCalendarSlot } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -15,7 +15,7 @@ import { toast } from '../components/ui/Toast';
 import { formatTimeRange, getErrorMessage, humanize } from '../lib/utils';
 import type { Tone } from '../lib/status';
 
-type Section = 'rooms' | 'bookings' | 'schedule';
+type Section = 'calendar' | 'rooms' | 'bookings' | 'schedule';
 type OccupancyFilter = 'all' | 'free' | 'in-use';
 type BookingFilter = 'upcoming' | 'past' | 'all';
 
@@ -28,6 +28,8 @@ const bookingTone: Record<BookingStatus, Tone> = {
 
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const formatMinute = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const nextWeekday = () => { const date = new Date(); while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1); return isoDate(date); };
 
 interface ScheduleForm {
   id?: string;
@@ -60,6 +62,12 @@ export const ClassroomsPage: React.FC = () => {
   const [buildingForm, setBuildingForm] = useState<BuildingForm | null>(null);
   const [roomForm, setRoomForm] = useState<RoomForm | null>(null);
   const [inventorySaving, setInventorySaving] = useState(false);
+  const [calendarDate, setCalendarDate] = useState(nextWeekday);
+  const [calendar, setCalendar] = useState<RoomCalendar | null>(null);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarSelection, setCalendarSelection] = useState<{ roomId: string; roomLabel: string; slot: RoomCalendarSlot } | null>(null);
+  const [calendarPurpose, setCalendarPurpose] = useState('');
+  const [calendarBooking, setCalendarBooking] = useState(false);
 
   const loadData = useCallback(async () => {
     const [roomsRes, bookingsRes] = await Promise.allSettled([
@@ -80,6 +88,16 @@ export const ClassroomsPage: React.FC = () => {
     window.addEventListener(REALTIME_EVENTS.classroomsChanged, loadData);
     return () => window.removeEventListener(REALTIME_EVENTS.classroomsChanged, loadData);
   }, [loadData]);
+
+  useEffect(() => {
+    if (section !== 'calendar') return;
+    setCalendarLoading(true);
+    const buildingId = building === 'all' ? undefined : rooms.find(room => room.building?.code === building)?.buildingId;
+    classroomService.getCalendar(calendarDate, buildingId ? { buildingId } : undefined)
+      .then(setCalendar)
+      .catch(err => toast.error(getErrorMessage(err, 'Couldn’t load the room calendar.')))
+      .finally(() => setCalendarLoading(false));
+  }, [section, calendarDate, building, rooms]);
 
   const buildings = useMemo(() => {
     const map = new Map<string, string>();
@@ -202,6 +220,25 @@ export const ClassroomsPage: React.FC = () => {
     } catch (err) { toast.error(getErrorMessage(err, 'Couldn’t save the room.')); } finally { setInventorySaving(false); }
   };
 
+  const bookCalendarSlot = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!calendarSelection) return;
+    setCalendarBooking(true);
+    try {
+      await classroomService.createSlotBooking({ roomId: calendarSelection.roomId, bookingDate: calendarDate, slotStartMinute: calendarSelection.slot.startMinute, purpose: calendarPurpose.trim() || undefined });
+      toast.success(`${calendarSelection.roomLabel} booked for ${calendarSelection.slot.label}`);
+      setCalendarSelection(null);
+      setCalendarPurpose('');
+      const buildingId = building === 'all' ? undefined : rooms.find(room => room.building?.code === building)?.buildingId;
+      const refreshed = await classroomService.getCalendar(calendarDate, buildingId ? { buildingId } : undefined);
+      setCalendar(refreshed);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'That slot was just taken. Choose another slot.'));
+    } finally {
+      setCalendarBooking(false);
+    }
+  };
+
   const freeCount = rooms.filter(r => !r.isOccupied).length;
 
   return (
@@ -222,13 +259,44 @@ export const ClassroomsPage: React.FC = () => {
         value={section}
         onChange={setSection}
         items={[
+          { value: 'calendar', label: 'Calendar' },
           { value: 'rooms', label: 'Rooms', count: rooms.length },
           { value: 'bookings', label: 'Bookings', count: upcomingCount },
           { value: 'schedule', label: 'Recurring classes', count: schedules.length },
         ]}
       />
 
-      {section === 'rooms' ? (
+      {section === 'calendar' ? (
+        <Card>
+          <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-ink">Room availability</p>
+              <p className="mt-1 text-xs text-ink-3">Nine one-hour slots · Monday to Friday · {calendar?.timezone || 'campus timezone'}</p>
+            </div>
+            <div className="flex items-end gap-2">
+              <Input label="Date" type="date" value={calendarDate} onChange={event => setCalendarDate(event.target.value)} className="h-9" />
+              <Segmented value={building} onChange={setBuilding} items={[{ value: 'all', label: 'All buildings' }, ...buildings.map(([code]) => ({ value: code, label: code }))]} />
+            </div>
+          </div>
+          {calendarLoading ? <div className="p-5"><SkeletonRows rows={7} /></div> : !calendar || calendar.rooms.length === 0 ? <EmptyState icon={CalendarDays} title="No rooms available" description="Add buildings and rooms to populate the campus calendar." /> : (
+            <div className="overflow-x-auto p-4">
+              <div className="min-w-[920px]">
+                <div className="grid grid-cols-[220px_repeat(9,minmax(78px,1fr))] gap-1 text-[11px] text-ink-3">
+                  <div className="px-2 py-2">Room</div>
+                  {calendar.slots.map(slot => <div key={slot.startMinute} className="px-2 py-2 text-center">{slot.label}</div>)}
+                  {calendar.rooms.map(room => <React.Fragment key={room.id}>
+                    <div className="border-t border-line px-2 py-3"><p className="font-medium text-ink">{room.roomNumber}</p><p className="text-[11px] text-ink-3">{room.building?.name} · {room.capacity} seats</p></div>
+                    {room.slots.map(slot => {
+                      const tone = slot.status === 'FREE' ? 'border-ok/30 bg-ok/10 text-ok' : slot.status === 'BOOKED' ? 'border-critical/20 bg-critical/10 text-critical' : slot.status === 'PAST' ? 'border-line bg-sunken text-ink-4' : 'border-warn/30 bg-warn/10 text-warn';
+                      return <button key={`${room.id}-${slot.startMinute}`} type="button" disabled={slot.status !== 'FREE'} onClick={() => setCalendarSelection({ roomId: room.id, roomLabel: `${room.building?.name} · ${room.roomNumber}`, slot })} className={`min-h-16 border px-2 py-2 text-center text-[11px] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:hover:translate-y-0 ${tone}`} title={slot.status === 'FREE' ? 'Book this slot' : slot.status.replace('_', ' ').toLowerCase()}>{slot.status === 'FREE' ? 'Free' : slot.status === 'CLASS_SCHEDULED' ? 'Class' : slot.status === 'BOOKED' ? 'Booked' : 'Past'}</button>;
+                    })}
+                  </React.Fragment>)}
+                </div>
+              </div>
+            </div>
+          )}
+        </Card>
+      ) : section === 'rooms' ? (
         <Card>
           <div className="flex flex-col xl:flex-row xl:items-center gap-3 justify-between p-4 border-b border-line">
             <div className="flex flex-wrap items-center gap-2">
@@ -459,6 +527,10 @@ export const ClassroomsPage: React.FC = () => {
 
       <Modal isOpen={!!roomForm} onClose={() => setRoomForm(null)} title={roomForm?.id ? 'Edit room details' : 'Add room'} description="Keep room identity and capacity aligned with the physical campus." footer={<><Button variant="ghost" onClick={() => setRoomForm(null)}>Cancel</Button><Button type="submit" form="room-form" isLoading={inventorySaving}>Save room</Button></>}>
         {roomForm && <form id="room-form" onSubmit={saveRoom} className="space-y-4"><Select label="Building" value={roomForm.buildingId} onChange={e => setRoomForm({ ...roomForm, buildingId: e.target.value })} disabled={!!roomForm.id}>{buildingRecords.map(building => <option key={building.id} value={building.id}>{building.code} · {building.name}</option>)}</Select><div className="grid grid-cols-2 gap-3"><Input label="Room number" value={roomForm.roomNumber} onChange={e => setRoomForm({ ...roomForm, roomNumber: e.target.value })} required /><Input label="Floor" type="number" min="0" value={roomForm.floor} onChange={e => setRoomForm({ ...roomForm, floor: e.target.value })} required /></div><Input label="Capacity" type="number" min="1" value={roomForm.capacity} onChange={e => setRoomForm({ ...roomForm, capacity: e.target.value })} required />{!roomForm.id && <div className="flex gap-4 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={roomForm.hasAC} onChange={e => setRoomForm({ ...roomForm, hasAC: e.target.checked })} /> Air conditioning</label><label className="flex items-center gap-2"><input type="checkbox" checked={roomForm.hasProjector} onChange={e => setRoomForm({ ...roomForm, hasProjector: e.target.checked })} /> Projector</label></div>}</form>}
+      </Modal>
+
+      <Modal isOpen={!!calendarSelection} onClose={() => setCalendarSelection(null)} title="Book room slot" description={calendarSelection ? `${calendarSelection.roomLabel} · ${calendarSelection.slot.label} · ${calendarDate}` : ''} footer={<><Button variant="ghost" onClick={() => setCalendarSelection(null)}>Cancel</Button><Button type="submit" form="calendar-booking-form" isLoading={calendarBooking}>Confirm booking</Button></>}>
+        {calendarSelection && <form id="calendar-booking-form" onSubmit={bookCalendarSlot} className="space-y-4"><Input label="Purpose (optional)" placeholder="e.g. Group study or project review" value={calendarPurpose} onChange={event => setCalendarPurpose(event.target.value)} /><p className="text-xs text-ink-3">This reserves exactly one hour. The server will re-check availability before confirming.</p></form>}
       </Modal>
     </>
   );

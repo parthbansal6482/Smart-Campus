@@ -8,7 +8,7 @@ import { getErrorMessage } from '../lib/format';
 import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { Chips, Segmented } from '../components/Chips';
+import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { Screen, SectionLabel, StickyFooter } from '../components/Screen';
 import { StatusBadge } from '../components/StatusBadge';
@@ -18,13 +18,19 @@ import { formatTime } from '../lib/format';
 
 const SLOTS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
 
-const dayOptions = () =>
-  Array.from({ length: 5 }).map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric' });
-    return { value: String(i), label };
-  });
+const dayOptions = () => {
+  const options: { value: string; label: string }[] = [];
+  const d = new Date();
+  while (options.length < 5) {
+    if (d.getDay() >= 1 && d.getDay() <= 5) {
+      const value = d.toISOString().slice(0, 10);
+      const label = options.length === 0 ? 'Today' : options.length === 1 ? 'Next weekday' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+      options.push({ value, label });
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  return options;
+};
 
 const slotLabel = (hour: number) => formatTime(new Date(2000, 0, 1, hour));
 
@@ -48,45 +54,35 @@ export const BookRoomScreen: React.FC = () => {
 
   const days = useMemo(dayOptions, []);
   const currentHour = new Date().getHours();
-  const [day, setDay] = useState('0');
+  const [day, setDay] = useState(() => days[0]?.value ?? '');
   const [start, setStart] = useState(() => String(SLOTS.find(h => h > currentHour) ?? SLOTS[0]));
-  const [duration, setDuration] = useState<'1' | '2' | '3'>('1');
   const [purpose, setPurpose] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [slotAvailability, setSlotAvailability] = useState<boolean | null>(null);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
 
-  const slotOptions = SLOTS.filter(h => day !== '0' || h > currentHour).map(h => ({
+  const slotOptions = SLOTS.map(h => ({
     value: String(h),
     label: slotLabel(h),
   }));
   // If the chosen slot is no longer offered (e.g. switched back to today), fall back to the first open slot.
   const effectiveStart = slotOptions.some(o => o.value === start) ? start : slotOptions[0]?.value ?? start;
   const startHour = Number(effectiveStart);
-  const endHour = startHour + Number(duration);
+  const endHour = startHour + 1;
   const dayLabel = days.find(d => d.value === day)?.label;
   const summary = `${dayLabel}, ${slotLabel(startHour)} – ${slotLabel(endHour)}`;
 
-  const selectedWindow = () => {
-    const startTime = new Date();
-    startTime.setDate(startTime.getDate() + Number(day));
-    startTime.setHours(startHour, 0, 0, 0);
-    return { startTime, endTime: new Date(startTime.getTime() + Number(duration) * 3600_000) };
-  };
-
   useEffect(() => {
-    if (!room || slotOptions.length === 0 || endHour > 23) {
+    if (!room || !day) {
       setSlotAvailability(null);
       return;
     }
 
     let cancelled = false;
     setCheckingAvailability(true);
-    const { startTime, endTime } = selectedWindow();
-    classroomService
-      .getAvailableRooms(startTime.toISOString(), endTime.toISOString())
-      .then(availableRooms => {
-        if (!cancelled) setSlotAvailability(availableRooms.some(candidate => candidate.id === room.id));
+    classroomService.getCalendar(day, room.buildingId).then(calendar => {
+        const current = calendar.rooms.find(candidate => candidate.id === room.id)?.slots.find(slot => slot.startMinute === startHour * 60);
+        if (!cancelled) setSlotAvailability(current?.status === 'FREE');
       })
       .catch(() => {
         if (!cancelled) setSlotAvailability(null);
@@ -98,7 +94,7 @@ export const BookRoomScreen: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [day, duration, effectiveStart, endHour, room, slotOptions.length]);
+  }, [day, effectiveStart, room]);
 
   const handleBook = async () => {
     if (!room) return;
@@ -107,8 +103,6 @@ export const BookRoomScreen: React.FC = () => {
       return;
     }
 
-    const { startTime, endTime } = selectedWindow();
-
     if (slotAvailability === false) {
       Alert.alert('Room is no longer available', 'Choose another time or go back and select a different room.');
       return;
@@ -116,10 +110,10 @@ export const BookRoomScreen: React.FC = () => {
 
     setSubmitting(true);
     try {
-      await classroomService.createBooking({
+      await classroomService.createSlotBooking({
         roomId: room.id,
-        startTime: startTime.toISOString(),
-        endTime: endTime.toISOString(),
+        bookingDate: day,
+        slotStartMinute: startHour * 60,
         purpose: purpose.trim(),
       });
       Alert.alert('Room booked', `${room.roomNumber} is yours ${summary.toLowerCase()}.`, [
@@ -169,17 +163,6 @@ export const BookRoomScreen: React.FC = () => {
           </AppText>
         )}
 
-        <SectionLabel>Duration</SectionLabel>
-        <Segmented
-          value={duration}
-          onChange={setDuration}
-          options={[
-            { value: '1', label: '1 hour' },
-            { value: '2', label: '2 hours' },
-            { value: '3', label: '3 hours' },
-          ]}
-        />
-
         <SectionLabel>Purpose</SectionLabel>
         <Field value={purpose} onChangeText={setPurpose} placeholder="e.g. Group study, project review" />
 
@@ -209,7 +192,7 @@ export const BookRoomScreen: React.FC = () => {
           title="Book room"
           onPress={handleBook}
           isLoading={submitting || checkingAvailability}
-          disabled={slotOptions.length === 0 || slotAvailability === false}
+          disabled={!day || slotAvailability !== true}
         />
       </StickyFooter>
     </KeyboardAvoidingView>
