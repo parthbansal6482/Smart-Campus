@@ -150,6 +150,19 @@ export const MedicalPage: React.FC = () => {
     }
   };
 
+  const reviewPrescription = async (order: MedicineOrder, status: 'APPROVED' | 'REJECTED') => {
+    setBusyId(order.id);
+    try {
+      const updated = await medicalService.reviewPrescription(order.id, status);
+      setOrders(prev => prev.map(current => (current.id === order.id ? updated : current)));
+      toast.success(status === 'APPROVED' ? 'Prescription approved' : 'Prescription marked for follow-up');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Couldn’t review the prescription.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const updateConsultation = async (consultation: Consultation, status: Consultation['status']) => {
     setBusyId(consultation.id);
     try {
@@ -429,6 +442,7 @@ export const MedicalPage: React.FC = () => {
                 {orders.map(order => {
                   const next = medicineOrderNextAction[order.status];
                   const needsRx = order.items?.some(i => i.medicine.requiresPrescription);
+                  const reviewTone = order.prescriptionReviewStatus === 'APPROVED' ? 'ok' : order.prescriptionReviewStatus === 'REJECTED' ? 'critical' : 'warn';
                   return (
                     <TR key={order.id}>
                       <TD>
@@ -438,9 +452,12 @@ export const MedicalPage: React.FC = () => {
                       <TD className="max-w-[280px]">
                         <p className="truncate">{order.items?.map(i => `${i.quantity}× ${i.medicine.name}`).join(', ')}</p>
                         {needsRx && (
-                          <p className="text-xs mt-0.5 text-warn">
-                            {order.prescriptionUrl ? 'Prescription attached' : 'Prescription required'}
-                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <Badge tone={order.prescriptionUrl ? reviewTone : 'critical'} dot={false}>
+                              {!order.prescriptionUrl ? 'Prescription missing' : order.prescriptionReviewStatus === 'APPROVED' ? 'Prescription approved' : order.prescriptionReviewStatus === 'REJECTED' ? 'Prescription rejected' : 'Prescription pending review'}
+                            </Badge>
+                            {order.prescriptionUrl && <a href={order.prescriptionUrl} target="_blank" rel="noreferrer" className="text-xs underline underline-offset-2">View upload</a>}
+                          </div>
                         )}
                       </TD>
                       <TD>
@@ -452,6 +469,12 @@ export const MedicalPage: React.FC = () => {
                         <Badge tone={medicineOrderTone(order.status)}>{humanize(order.status)}</Badge>
                       </TD>
                       <TD className="text-right whitespace-nowrap">
+                        {needsRx && order.prescriptionUrl && order.prescriptionReviewStatus === 'PENDING' && (
+                          <>
+                            <Button size="sm" variant="secondary" isLoading={busyId === order.id} onClick={() => reviewPrescription(order, 'APPROVED')}>Approve Rx</Button>
+                            <Button size="sm" variant="ghost" disabled={busyId === order.id} onClick={() => reviewPrescription(order, 'REJECTED')}>Reject</Button>
+                          </>
+                        )}
                         {next && (
                           <Button size="sm" variant="secondary" disabled={busyId === order.id} onClick={() => updateOrder(order, next.status)}>
                             {next.label}

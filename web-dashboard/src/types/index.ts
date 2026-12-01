@@ -132,6 +132,7 @@ export interface Medicine {
 }
 
 export type MedicineOrderStatus = 'PLACED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED';
+export type PrescriptionReviewStatus = 'NOT_REQUIRED' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface MedicineOrder {
   id: string;
@@ -141,6 +142,9 @@ export interface MedicineOrder {
   pickupOrDelivery: string;
   deliveryAddress?: string;
   prescriptionUrl?: string;
+  prescriptionReviewStatus: PrescriptionReviewStatus;
+  prescriptionReviewNote?: string;
+  prescriptionReviewedAt?: string;
   createdAt: string;
   user?: User;
   items?: Array<{

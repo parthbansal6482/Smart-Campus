@@ -74,6 +74,11 @@ export const medicalService = {
     return res.data.data;
   },
 
+  reviewPrescription: async (id: string, status: 'APPROVED' | 'REJECTED', note?: string): Promise<MedicineOrder> => {
+    const res = await api.patch<ApiResponse<MedicineOrder>>(`/medical-help/medicine-orders/${id}/prescription`, { status, note });
+    return res.data.data;
+  },
+
   // Consultations
   getConsultations: async (all = true): Promise<Consultation[]> => {
     const res = await api.get<ApiResponse<Consultation[]>>('/medical-help/consultations', { params: { all } });
