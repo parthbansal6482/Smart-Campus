@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { RootStackParamList } from '../types';
+import { RootStackParamList, RoomCalendar } from '../types';
 import { classroomService } from '../services/classroom.service';
 import { realtimeEvents, REALTIME_EVENTS } from '../services/realtimeEvents';
 import { getErrorMessage } from '../lib/format';
@@ -60,6 +60,7 @@ export const BookRoomScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [slotAvailability, setSlotAvailability] = useState<boolean | null>(null);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const [roomCalendar, setRoomCalendar] = useState<RoomCalendar | null>(null);
 
   const slotOptions = SLOTS.map(h => ({
     value: String(h),
@@ -81,6 +82,7 @@ export const BookRoomScreen: React.FC = () => {
     let cancelled = false;
     setCheckingAvailability(true);
     classroomService.getCalendar(day, room.buildingId).then(calendar => {
+        if (!cancelled) setRoomCalendar(calendar);
         const current = calendar.rooms.find(candidate => candidate.id === room.id)?.slots.find(slot => slot.startMinute === startHour * 60);
         if (!cancelled) setSlotAvailability(current?.status === 'FREE');
       })
@@ -136,6 +138,8 @@ export const BookRoomScreen: React.FC = () => {
     );
   }
 
+  const selectedRoomCalendar = roomCalendar?.rooms.find(candidate => candidate.id === room.id);
+
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen bottomSpace={32}>
@@ -154,14 +158,36 @@ export const BookRoomScreen: React.FC = () => {
         <SectionLabel>Day</SectionLabel>
         <Chips value={day} onChange={setDay} options={days} />
 
-        <SectionLabel>Start time</SectionLabel>
-        {slotOptions.length > 0 ? (
-          <Chips value={effectiveStart} onChange={setStart} options={slotOptions} />
-        ) : (
-          <AppText variant="callout" tone="ink3">
-            No more slots today — pick another day.
-          </AppText>
-        )}
+        <SectionLabel>Available slots</SectionLabel>
+        <Card style={styles.calendarCard}>
+          <View style={styles.calendarHeader}>
+            <View style={styles.grow}>
+              <AppText variant="bodyMedium">{dayLabel} · room calendar</AppText>
+              <AppText variant="caption" tone="ink3">Tap a free one-hour slot to select it</AppText>
+            </View>
+            <View style={styles.legend}><View style={[styles.legendDot, styles.freeDot]} /><AppText variant="caption" tone="ink3">Free</AppText></View>
+          </View>
+          {checkingAvailability && !selectedRoomCalendar ? <AppText variant="caption" tone="ink3">Loading this room’s calendar…</AppText> : (
+            <View style={styles.slotGrid}>
+              {(selectedRoomCalendar?.slots ?? []).map(slot => {
+                const selected = slot.startMinute === startHour * 60;
+                const free = slot.status === 'FREE';
+                return <Pressable
+                  key={slot.startMinute}
+                  disabled={!free}
+                  onPress={() => setStart(String(slot.startMinute / 60))}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !free, selected }}
+                  accessibilityLabel={`${slot.label}, ${free ? 'free' : slot.status.toLowerCase().replace('_', ' ')}`}
+                  style={[styles.slot, free ? styles.freeSlot : styles.blockedSlot, selected && styles.selectedSlot]}
+                >
+                  <AppText variant="label" tone={free ? (selected ? 'onInk' : 'ok') : 'ink4'}>{slot.label}</AppText>
+                  <AppText variant="caption" tone={free ? (selected ? 'onInk' : 'ok') : 'ink4'}>{free ? (selected ? 'Selected' : 'Free') : slot.status === 'CLASS_SCHEDULED' ? 'Class' : slot.status === 'PAST' ? 'Past' : 'Booked'}</AppText>
+                </Pressable>;
+              })}
+            </View>
+          )}
+        </Card>
 
         <SectionLabel>Purpose</SectionLabel>
         <Field value={purpose} onChangeText={setPurpose} placeholder="e.g. Group study, project review" />
@@ -204,6 +230,16 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   roomRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   meta: { marginTop: 4 },
+  calendarCard: { marginBottom: spacing.sm },
+  calendarHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 7, height: 7, borderRadius: 4 },
+  freeDot: { backgroundColor: colors.ok },
+  slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  slot: { width: '31%', minHeight: 58, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  freeSlot: { backgroundColor: colors.ok + '12', borderColor: colors.ok + '55' },
+  blockedSlot: { backgroundColor: colors.sunken, borderColor: colors.line },
+  selectedSlot: { backgroundColor: colors.ink, borderColor: colors.ink },
   summary: { marginBottom: spacing.md },
   availability: { marginTop: -spacing.sm, marginBottom: spacing.md },
 });
