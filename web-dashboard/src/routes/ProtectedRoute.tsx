@@ -12,6 +12,8 @@ export const getDefaultRouteForRole = (role?: Role): string => {
       return '/medical-help';
     case 'FACULTY':
       return '/classroom';
+    case 'STUDENT':
+      return '/classroom';
     case 'ADMIN':
     default:
       return '/';

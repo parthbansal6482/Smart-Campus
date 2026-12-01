@@ -13,6 +13,7 @@ import { EmptyState, PageHeader, SkeletonRows } from '../components/ui/Feedback'
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { toast } from '../components/ui/Toast';
 import { formatTimeRange, getErrorMessage, humanize } from '../lib/utils';
+import { useAuthStore } from '../store/authStore';
 import type { Tone } from '../lib/status';
 
 type Section = 'calendar' | 'rooms' | 'bookings' | 'schedule';
@@ -49,7 +50,7 @@ export const ClassroomsPage: React.FC = () => {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [schedules, setSchedules] = useState<ClassSchedule[]>([]);
   const [loading, setLoading] = useState(true);
-  const [section, setSection] = useState<Section>('rooms');
+  const [section, setSection] = useState<Section>('calendar');
   const [building, setBuilding] = useState('all');
   const [occupancy, setOccupancy] = useState<OccupancyFilter>('all');
   const [search, setSearch] = useState('');
@@ -68,6 +69,9 @@ export const ClassroomsPage: React.FC = () => {
   const [calendarSelection, setCalendarSelection] = useState<{ roomId: string; roomLabel: string; slot: RoomCalendarSlot } | null>(null);
   const [calendarPurpose, setCalendarPurpose] = useState('');
   const [calendarBooking, setCalendarBooking] = useState(false);
+  const userRole = useAuthStore(state => state.user?.role);
+  const canManageRooms = userRole === 'ADMIN';
+  const canManageFacilities = canManageRooms || userRole === 'FACULTY';
 
   const loadData = useCallback(async () => {
     const [roomsRes, bookingsRes] = await Promise.allSettled([
@@ -251,7 +255,7 @@ export const ClassroomsPage: React.FC = () => {
             ? 'Room availability, equipment and bookings across campus.'
             : `${rooms.length} rooms across ${buildings.length} ${buildings.length === 1 ? 'building' : 'buildings'} · ${freeCount} free right now`
         }
-        actions={section === 'schedule' ? <Button size="sm" onClick={() => setScheduleForm({ roomId: rooms[0]?.id || '', dayOfWeek: '1', startTime: '09:00', endTime: '10:00', courseName: '' })} disabled={rooms.length === 0}><Plus className="w-4 h-4" /> Add recurring class</Button> : section === 'rooms' ? <div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => setBuildingForm({ name: '', code: '', latitude: '', longitude: '', floorCount: '1' })}><Plus className="w-4 h-4" /> Building</Button><Button size="sm" onClick={() => setRoomForm({ buildingId: buildingRecords[0]?.id || '', roomNumber: '', floor: '1', capacity: '30', hasAC: true, hasProjector: true })} disabled={buildingRecords.length === 0}><Plus className="w-4 h-4" /> Room</Button></div> : undefined}
+        actions={canManageRooms && section === 'schedule' ? <Button size="sm" onClick={() => setScheduleForm({ roomId: rooms[0]?.id || '', dayOfWeek: '1', startTime: '09:00', endTime: '10:00', courseName: '' })} disabled={rooms.length === 0}><Plus className="w-4 h-4" /> Add recurring class</Button> : canManageRooms && section === 'rooms' ? <div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => setBuildingForm({ name: '', code: '', latitude: '', longitude: '', floorCount: '1' })}><Plus className="w-4 h-4" /> Building</Button><Button size="sm" onClick={() => setRoomForm({ buildingId: buildingRecords[0]?.id || '', roomNumber: '', floor: '1', capacity: '30', hasAC: true, hasProjector: true })} disabled={buildingRecords.length === 0}><Plus className="w-4 h-4" /> Room</Button></div> : undefined}
       />
 
       <Tabs
@@ -262,7 +266,7 @@ export const ClassroomsPage: React.FC = () => {
           { value: 'calendar', label: 'Calendar' },
           { value: 'rooms', label: 'Rooms', count: rooms.length },
           { value: 'bookings', label: 'Bookings', count: upcomingCount },
-          { value: 'schedule', label: 'Recurring classes', count: schedules.length },
+          ...(canManageRooms ? [{ value: 'schedule' as Section, label: 'Recurring classes', count: schedules.length }] : []),
         ]}
       />
 
@@ -362,34 +366,34 @@ export const ClassroomsPage: React.FC = () => {
                     <TD>{room.building?.name}</TD>
                     <TD className="text-right tabular">{room.capacity}</TD>
                     <TD>
-                      <Switch
+                      {canManageFacilities && <Switch
                         label={`Air conditioning in ${room.roomNumber}`}
                         checked={room.hasAC}
                         disabled={pendingRoomId === room.id}
                         onChange={value => updateRoom(room, { hasAC: value })}
-                      />
+                      />}
                     </TD>
                     <TD>
-                      <Switch
+                      {canManageFacilities && <Switch
                         label={`Projector in ${room.roomNumber}`}
                         checked={room.hasProjector}
                         disabled={pendingRoomId === room.id}
                         onChange={value => updateRoom(room, { hasProjector: value })}
-                      />
+                      />}
                     </TD>
                     <TD>
                       <Badge tone={room.isOccupied ? 'warn' : 'ok'}>{room.isOccupied ? 'In use' : 'Free'}</Badge>
                     </TD>
                     <TD className="text-right">
-                      <Button
+                      {canManageFacilities && <Button
                         variant="ghost"
                         size="sm"
                         disabled={pendingRoomId === room.id}
                         onClick={() => updateRoom(room, { isOccupied: !room.isOccupied })}
                       >
                         {room.isOccupied ? 'Mark free' : 'Mark in use'}
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setRoomForm({ id: room.id, buildingId: room.buildingId, roomNumber: room.roomNumber, floor: String(room.floor), capacity: String(room.capacity), hasAC: room.hasAC, hasProjector: room.hasProjector })}>Edit</Button>
+                      </Button>}
+                      {canManageRooms && <Button variant="ghost" size="sm" onClick={() => setRoomForm({ id: room.id, buildingId: room.buildingId, roomNumber: room.roomNumber, floor: String(room.floor), capacity: String(room.capacity), hasAC: room.hasAC, hasProjector: room.hasProjector })}>Edit</Button>}
                     </TD>
                   </TR>
                 ))}

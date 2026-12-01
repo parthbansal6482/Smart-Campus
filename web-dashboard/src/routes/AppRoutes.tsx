@@ -39,11 +39,10 @@ export const AppRoutes: React.FC = () => {
             <Route path="/audit-log" element={<AuditLogPage />} />
           </Route>
 
-          {/* Classroom Module */}
-          <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'FACULTY']} />}>
-            <Route path="/classroom" element={<ClassroomsPage />} />
-            <Route path="/classrooms" element={<ClassroomsPage />} />
-          </Route>
+          {/* Every signed-in user may view the calendar and book their own room slots.
+              ClassroomsPage keeps room-management controls staff-only. */}
+          <Route path="/classroom" element={<ClassroomsPage />} />
+          <Route path="/classrooms" element={<ClassroomsPage />} />
 
           {/* Medical Help Module */}
           <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'MEDICAL_STAFF', 'AMBULANCE_RESPONDER']} />}>
