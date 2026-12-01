@@ -69,4 +69,7 @@ export const config = {
     buildingMatchRadiusMeters: env.BUILDING_MATCH_RADIUS_METERS,
     timezone: env.CAMPUS_TIMEZONE,
   },
+  logging: {
+    sql: env.LOG_SQL,
+  },
 };
