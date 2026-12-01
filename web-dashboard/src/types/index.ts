@@ -82,6 +82,9 @@ export interface Emergency {
   description?: string;
   status: EmergencyStatus;
   responderId?: string;
+  acknowledgedAt?: string;
+  locationDetail?: string;
+  escalatedAt?: string;
   reportedAt: string;
   resolvedAt?: string;
   user?: User;
@@ -95,6 +98,14 @@ export interface EmergencyLocationPing {
   longitude: number;
   accuracyM?: number;
   recordedAt: string;
+}
+
+export interface EmergencyResponder {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  phone?: string;
 }
 
 export type MedicineCategory = 'PAIN_RELIEF' | 'FIRST_AID' | 'COLD_FEVER' | 'PRESCRIPTION_ONLY' | 'GENERAL';

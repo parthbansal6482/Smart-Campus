@@ -1,5 +1,15 @@
 import { api } from './api';
-import { ApiResponse, Emergency, EmergencyLocationPing, EmergencyStatus, Medicine, MedicineOrder, MedicineOrderStatus, Consultation } from '../types';
+import {
+  ApiResponse,
+  Consultation,
+  Emergency,
+  EmergencyLocationPing,
+  EmergencyResponder,
+  EmergencyStatus,
+  Medicine,
+  MedicineOrder,
+  MedicineOrderStatus,
+} from '../types';
 
 export const medicalService = {
   // Emergencies Track
@@ -13,9 +23,13 @@ export const medicalService = {
     return res.data.data;
   },
 
-  // Basic scaffold: fetches the GPS trail for an incident. Not rendered on a map yet.
   getEmergencyLocationTrail: async (id: string): Promise<EmergencyLocationPing[]> => {
     const res = await api.get<ApiResponse<EmergencyLocationPing[]>>(`/medical-help/emergencies/${id}/location`);
+    return res.data.data;
+  },
+
+  getEmergencyResponders: async (): Promise<EmergencyResponder[]> => {
+    const res = await api.get<ApiResponse<EmergencyResponder[]>>('/medical-help/responders');
     return res.data.data;
   },
 

@@ -257,7 +257,7 @@ export const MedicalPage: React.FC = () => {
                         <p className="mt-4 text-[13px] text-ink-2 leading-relaxed border-l-2 border-line pl-3">{e.description}</p>
                       )}
 
-                      <EmergencyLiveLocation emergencyId={e.id} />
+                      <EmergencyLiveLocation emergency={e} />
 
                       <div className="mt-5">
                         <EmergencyProgress status={e.status} />
