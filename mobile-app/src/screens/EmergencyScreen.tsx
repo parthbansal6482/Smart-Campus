@@ -37,11 +37,22 @@ export const EmergencyScreen: React.FC = () => {
   const [emergencyId, setEmergencyId] = useState<string | null>(null);
   const [locationLabel, setLocationLabel] = useState('Current device location');
   const [status, setStatus] = useState<EmergencyStatus>('REPORTED');
+  const [pendingLocationCount, setPendingLocationCount] = useState(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => () => {
     if (timer.current) clearInterval(timer.current);
   }, []);
+
+  useEffect(() => {
+    if (phase !== 'sent' || !emergencyId) return;
+    const refreshQueue = () => {
+      void emergencyTracking.flush().finally(async () => setPendingLocationCount(await emergencyTracking.getPendingCount()));
+    };
+    refreshQueue();
+    const interval = setInterval(refreshQueue, 10_000);
+    return () => clearInterval(interval);
+  }, [emergencyId, phase]);
 
   // Responders moving the incident along (or closing it) shows up here as it happens.
   useEffect(() => {
@@ -220,6 +231,11 @@ export const EmergencyScreen: React.FC = () => {
                 ? 'This alert is closed. You can leave this screen.'
                 : 'Stay where you are if it’s safe. Keep your phone nearby — a responder may call you.'}
             </AppText>
+            {pendingLocationCount > 0 && status !== 'HANDLED' && status !== 'CANCELLED' && (
+              <AppText variant="caption" tone="warn" style={styles.queueNotice}>
+                Connection interrupted. {pendingLocationCount} location {pendingLocationCount === 1 ? 'update is' : 'updates are'} queued and will retry automatically.
+              </AppText>
+            )}
           </View>
 
           <View style={styles.timeline}>
@@ -289,6 +305,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   lede: { marginTop: spacing.sm },
+  queueNotice: { marginTop: spacing.sm },
   location: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -10,9 +10,68 @@ import { medicalService } from './medical.service';
  */
 export const EMERGENCY_LOCATION_TASK = 'smart-campus-emergency-location';
 const ACTIVE_EMERGENCY_KEY = 'smart_campus_active_emergency_id';
+const PENDING_LOCATION_QUEUE_KEY = 'smart_campus_pending_emergency_locations';
 const PING_INTERVAL_MS = 5_000;
+const MAX_PENDING_FIXES = 120;
 
 type LocationTaskData = { locations?: Location.LocationObject[] };
+type LocationFix = { latitude: number; longitude: number; accuracyM?: number; clientId: string };
+
+const createClientId = () => `xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx`.replace(/[xy]/g, character => {
+  const random = Math.floor(Math.random() * 16);
+  const value = character === 'x' ? random : (random & 0x3) | 0x8;
+  return value.toString(16);
+});
+
+const readQueue = async (): Promise<LocationFix[]> => {
+  const raw = await AsyncStorage.getItem(PENDING_LOCATION_QUEUE_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as LocationFix[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeQueue = (queue: LocationFix[]) => AsyncStorage.setItem(PENDING_LOCATION_QUEUE_KEY, JSON.stringify(queue));
+
+let flushPromise: Promise<void> | null = null;
+
+const flushQueuedFixes = async () => {
+  if (flushPromise) return flushPromise;
+  flushPromise = (async () => {
+    const emergencyId = await AsyncStorage.getItem(ACTIVE_EMERGENCY_KEY);
+    if (!emergencyId) return;
+    let queue = await readQueue();
+    while (queue.length > 0) {
+      try {
+        await medicalService.sendEmergencyLocation(emergencyId, queue[0]);
+        queue = queue.slice(1);
+        await writeQueue(queue);
+      } catch {
+        // Keep the first unsent fix so ordering is preserved across network retries.
+        break;
+      }
+    }
+  })().finally(() => {
+    flushPromise = null;
+  });
+  return flushPromise;
+};
+
+const queueFix = async (emergencyId: string, location: Location.LocationObject) => {
+  const queue = await readQueue();
+  const fix: LocationFix = {
+    latitude: location.coords.latitude,
+    longitude: location.coords.longitude,
+    accuracyM: location.coords.accuracy ?? undefined,
+    clientId: createClientId(),
+  };
+  await writeQueue([...queue, fix].slice(-MAX_PENDING_FIXES));
+  await flushQueuedFixes();
+  return emergencyId;
+};
 
 if (!TaskManager.isTaskDefined(EMERGENCY_LOCATION_TASK)) {
   TaskManager.defineTask<LocationTaskData>(EMERGENCY_LOCATION_TASK, async ({ data, error }) => {
@@ -22,27 +81,14 @@ if (!TaskManager.isTaskDefined(EMERGENCY_LOCATION_TASK)) {
     const location = data.locations[data.locations.length - 1];
     if (!emergencyId || !location) return;
 
-    await medicalService
-      .sendEmergencyLocation(emergencyId, {
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        accuracyM: location.coords.accuracy ?? undefined,
-      })
-      .catch(() => undefined);
+    await queueFix(emergencyId, location).catch(() => undefined);
   });
 }
 
 let foregroundSubscription: Location.LocationSubscription | null = null;
 let backgroundRunning = false;
 
-const sendFix = (emergencyId: string, location: Location.LocationObject) =>
-  medicalService
-    .sendEmergencyLocation(emergencyId, {
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
-      accuracyM: location.coords.accuracy ?? undefined,
-    })
-    .catch(() => undefined);
+const sendFix = (emergencyId: string, location: Location.LocationObject) => queueFix(emergencyId, location).catch(() => undefined);
 
 const startForegroundFallback = async (emergencyId: string) => {
   foregroundSubscription = await Location.watchPositionAsync(
@@ -54,6 +100,10 @@ const startForegroundFallback = async (emergencyId: string) => {
 export const emergencyTracking = {
   isTracking: () => foregroundSubscription !== null || backgroundRunning,
 
+  getPendingCount: async () => (await readQueue()).length,
+
+  flush: flushQueuedFixes,
+
   start: async (emergencyId: string): Promise<boolean> => {
     if (emergencyTracking.isTracking()) return true;
 
@@ -61,6 +111,7 @@ export const emergencyTracking = {
     if (foreground.status !== 'granted') return false;
 
     await AsyncStorage.setItem(ACTIVE_EMERGENCY_KEY, emergencyId);
+    await flushQueuedFixes();
 
     // Background permission is intentionally best-effort. If the user only
     // grants foreground access, the alert still receives live fixes while the
@@ -122,5 +173,6 @@ export const emergencyTracking = {
     }
     backgroundRunning = false;
     await AsyncStorage.removeItem(ACTIVE_EMERGENCY_KEY);
+    await AsyncStorage.removeItem(PENDING_LOCATION_QUEUE_KEY);
   },
 };
