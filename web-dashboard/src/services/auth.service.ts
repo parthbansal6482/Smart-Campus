@@ -33,6 +33,14 @@ export const authService = {
     await api.post('/auth/reset-password', { token, password });
   },
 
+  verifyEmail: async (token: string): Promise<void> => {
+    await api.post('/auth/verify-email', { token });
+  },
+
+  resendVerification: async (): Promise<void> => {
+    await api.post('/auth/resend-verification');
+  },
+
   /** Best-effort — revokes the refresh token server-side so it can't be replayed after sign-out. */
   logout: async (refreshToken: string | null): Promise<void> => {
     if (!refreshToken) return;

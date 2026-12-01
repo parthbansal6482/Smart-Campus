@@ -13,6 +13,7 @@ export interface User {
   role: Role;
   phone?: string;
   isActive: boolean;
+  emailVerifiedAt?: string;
   createdAt: string;
 }
 

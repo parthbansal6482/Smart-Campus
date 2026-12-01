@@ -10,6 +10,7 @@ import { REALTIME_EVENTS } from '../services/socket';
 import { CampusSettings, Role } from '../types';
 import { roleLabel } from '../lib/status';
 import { getErrorMessage } from '../lib/utils';
+import { authService } from '../services/auth.service';
 
 type Draft = { [K in keyof CampusSettings]: string };
 
@@ -41,6 +42,7 @@ export const SettingsPage: React.FC = () => {
   const [saved, setSaved] = useState<CampusSettings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resendingVerification, setResendingVerification] = useState(false);
 
   const canEdit = (key: keyof CampusSettings) => !!user && editableBy[key].includes(user.role);
 
@@ -116,6 +118,17 @@ export const SettingsPage: React.FC = () => {
             <Input label="Email" value={user?.email ?? ''} disabled readOnly />
             <Input label="Phone" value={user?.phone ?? '—'} disabled readOnly />
             <Input label="Role" value={user ? roleLabel[user.role] : ''} disabled readOnly />
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Email ownership" description="A verified address protects account recovery and campus notifications." />
+          <CardBody className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-ink">{user?.emailVerifiedAt ? 'Email verified' : 'Email verification pending'}</p>
+              <p className="text-[13px] text-ink-3 mt-1">{user?.emailVerifiedAt ? `Verified on ${new Date(user.emailVerifiedAt).toLocaleDateString()}.` : 'Check your inbox for a 24-hour verification link.'}</p>
+            </div>
+            {!user?.emailVerifiedAt && <Button size="sm" variant="secondary" isLoading={resendingVerification} onClick={async () => { setResendingVerification(true); try { await authService.resendVerification(); toast.success('A fresh verification link is on its way'); } catch (err) { toast.error(getErrorMessage(err, 'Couldn’t send a verification link.')); } finally { setResendingVerification(false); } }}>Resend link</Button>}
           </CardBody>
         </Card>
 
