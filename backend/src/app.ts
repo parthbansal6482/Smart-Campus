@@ -16,6 +16,7 @@ import { notificationRoutes } from './modules/notifications/notifications.routes
 import { uploadRoutes } from './modules/uploads/uploads.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { settingsRoutes } from './modules/settings/settings.routes';
+import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { sendSuccess } from './utils/response';
 import { NotFoundError } from './utils/errors';
 import { config } from './config';
@@ -128,6 +129,7 @@ export const createApp = (): Application => {
   app.use('/api/v1/uploads', uploadRoutes);
   app.use('/api/v1/audit-logs', auditRoutes);
   app.use('/api/v1/settings', settingsRoutes);
+  app.use('/api/v1/analytics', analyticsRoutes);
 
   // 404 handler
   app.use('*', (req: Request, res: Response, next) => {
