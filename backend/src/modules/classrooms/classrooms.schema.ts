@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BookingStatus } from '@prisma/client';
+import { SLOT_CLOSE_MINUTE, SLOT_OPEN_MINUTE, SLOT_DURATION_MINUTES } from './roomSlots';
 
 const MAX_BOOKING_HOURS = 6;
 
@@ -74,6 +75,23 @@ export const createBookingSchema = z.object({
       message: `A single booking cannot exceed ${MAX_BOOKING_HOURS} hours`,
       path: ['endTime'],
     }),
+});
+
+export const roomCalendarQuerySchema = z.object({
+  query: z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must use YYYY-MM-DD format'),
+    buildingId: z.string().uuid().optional(),
+    roomId: z.string().uuid().optional(),
+  }),
+});
+
+export const createSlotBookingSchema = z.object({
+  body: z.object({
+    roomId: z.string().uuid('Valid room ID required'),
+    bookingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must use YYYY-MM-DD format'),
+    slotStartMinute: z.number().int().min(SLOT_OPEN_MINUTE).max(SLOT_CLOSE_MINUTE - SLOT_DURATION_MINUTES).refine(value => (value - SLOT_OPEN_MINUTE) % SLOT_DURATION_MINUTES === 0, 'Select a one-hour campus slot'),
+    purpose: z.string().trim().max(500).optional(),
+  }),
 });
 
 export const updateBookingStatusSchema = z.object({

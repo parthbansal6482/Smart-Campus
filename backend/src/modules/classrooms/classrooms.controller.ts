@@ -54,6 +54,19 @@ export class ClassroomsController {
     }
   }
 
+  async getCalendar(req: Request, res: Response, next: NextFunction) {
+    try {
+      const calendar = await classroomsService.getCalendar({
+        date: req.query.date as string,
+        buildingId: req.query.buildingId as string | undefined,
+        roomId: req.query.roomId as string | undefined,
+      });
+      return sendSuccess(res, calendar, 'Room calendar retrieved successfully');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async getRoomById(req: Request, res: Response, next: NextFunction) {
     try {
       const room = await classroomsService.getRoomById(req.params.id);
@@ -145,6 +158,15 @@ export class ClassroomsController {
     try {
       const booking = await classroomsService.createBooking(req.user!.userId, req.body);
       return sendSuccess(res, booking, 'Classroom booked successfully', 201);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createSlotBooking(req: Request, res: Response, next: NextFunction) {
+    try {
+      const booking = await classroomsService.createSlotBooking(req.user!.userId, req.body);
+      return sendSuccess(res, booking, 'Room slot booked successfully', 201);
     } catch (error) {
       return next(error);
     }

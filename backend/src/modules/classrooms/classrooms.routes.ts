@@ -12,6 +12,8 @@ import {
   createScheduleSchema,
   updateScheduleSchema,
   updateRoomSchema,
+  roomCalendarQuerySchema,
+  createSlotBookingSchema,
 } from './classrooms.schema';
 import { Role } from '@prisma/client';
 
@@ -25,6 +27,7 @@ router.post('/buildings', requireRoles(Role.ADMIN), validate(createBuildingSchem
 
 // Rooms — /available must be registered before /:id so it isn't swallowed by the param route.
 router.get('/rooms/available', validate(availableRoomsQuerySchema), classroomsController.getAvailableRooms);
+router.get('/calendar', validate(roomCalendarQuerySchema), classroomsController.getCalendar);
 router.get('/rooms', classroomsController.getRooms);
 router.get('/rooms/:id', classroomsController.getRoomById);
 router.post('/rooms', requireRoles(Role.ADMIN), validate(createRoomSchema), classroomsController.createRoom);
@@ -40,6 +43,7 @@ router.delete('/schedules/:id', requireRoles(Role.ADMIN), classroomsController.d
 // Bookings
 router.get('/bookings', classroomsController.getBookings);
 router.post('/bookings', requireVerifiedEmail, validate(createBookingSchema), classroomsController.createBooking);
+router.post('/bookings/slot', requireVerifiedEmail, validate(createSlotBookingSchema), classroomsController.createSlotBooking);
 router.patch('/bookings/:id/status', validate(updateBookingStatusSchema), classroomsController.updateBookingStatus);
 
 export const classroomRoutes = router;

@@ -298,6 +298,8 @@ model Booking {
   userId    String        @map("user_id")
   startTime DateTime      @map("start_time")
   endTime   DateTime      @map("end_time")
+  bookingDate DateTime?   @db.Date @map("booking_date")
+  slotStartMinute Int?    @map("slot_start_minute")
   purpose   String?
   status    BookingStatus @default(CONFIRMED)
   createdAt DateTime      @default(now()) @map("created_at")
@@ -309,6 +311,7 @@ model Booking {
   @@index([userId])
   @@index([status])
   @@index([createdAt, status])
+  @@index([roomId, bookingDate, slotStartMinute, status])
   @@map("bookings")
 }
 

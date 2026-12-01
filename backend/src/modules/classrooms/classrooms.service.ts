@@ -1,10 +1,12 @@
 import { prisma } from '../../config/db';
+import { config } from '../../config';
 import { BookingStatus, Role } from '@prisma/client';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../utils/errors';
 import { recordAudit } from '../../utils/audit';
 import { getSocketIO } from '../../sockets/socket.server';
 import { settingsService } from '../settings/settings.service';
 import { BOOKING_VIEWERS, publishChange } from '../../sockets/liveSync';
+import { dateOnlyUtc, dayOfWeekForDate, isWeekday, roomSlotDefinitions, zonedSlotDate } from './roomSlots';
 
 interface DaySegment {
   dayOfWeek: number;
@@ -258,6 +260,96 @@ export class ClassroomsService {
       prisma.booking.count({ where }),
     ]);
     return { bookings, total };
+  }
+
+  async getCalendar(params: { date: string; buildingId?: string; roomId?: string }) {
+    if (!isWeekday(params.date)) throw new BadRequestError('Room calendars are available Monday through Friday only');
+    const dayOfWeek = dayOfWeekForDate(params.date);
+    const dayStart = zonedSlotDate(params.date, 0);
+    const dayEnd = zonedSlotDate(params.date, 24 * 60);
+    const rooms = await prisma.room.findMany({
+      where: { id: params.roomId, buildingId: params.buildingId },
+      include: {
+        building: true,
+        bookings: {
+          where: {
+            startTime: { lt: dayEnd },
+            endTime: { gt: dayStart },
+            status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+          },
+          orderBy: { startTime: 'asc' },
+        },
+        schedules: { where: { dayOfWeek } },
+      },
+      orderBy: [{ building: { name: 'asc' } }, { roomNumber: 'asc' }],
+    });
+    const now = new Date();
+    return {
+      date: params.date,
+      timezone: config.campus.timezone,
+      slots: roomSlotDefinitions,
+      rooms: rooms.map(({ bookings, schedules, ...room }) => ({
+        ...room,
+        slots: roomSlotDefinitions.map(slot => {
+          const start = zonedSlotDate(params.date, slot.startMinute);
+          const end = zonedSlotDate(params.date, slot.endMinute);
+          const booking = bookings.find(item => item.startTime < end && item.endTime > start);
+          const scheduled = schedules.some(item => item.startMinute < slot.endMinute && item.endMinute > slot.startMinute);
+          const status = start <= now ? 'PAST' : booking ? 'BOOKED' : scheduled ? 'CLASS_SCHEDULED' : 'FREE';
+          return {
+            ...slot,
+            status,
+            booking: booking ? { id: booking.id, status: booking.status } : null,
+          };
+        }),
+      })),
+    };
+  }
+
+  async createSlotBooking(userId: string, data: { roomId: string; bookingDate: string; slotStartMinute: number; purpose?: string }) {
+    if (!isWeekday(data.bookingDate)) throw new BadRequestError('Room bookings are available Monday through Friday only');
+    const slot = roomSlotDefinitions.find(item => item.startMinute === data.slotStartMinute);
+    if (!slot) throw new BadRequestError('Select a valid one-hour campus slot between 9 AM and 6 PM');
+    const start = zonedSlotDate(data.bookingDate, slot.startMinute);
+    const end = zonedSlotDate(data.bookingDate, slot.endMinute);
+    if (start <= new Date()) throw new BadRequestError('This room slot is in the past');
+
+    const room = await prisma.room.findUnique({ where: { id: data.roomId } });
+    if (!room) throw new NotFoundError('Classroom not found');
+    const { maxBookingDaysAhead } = await settingsService.getAll();
+    if (start.getTime() > Date.now() + maxBookingDaysAhead * 24 * 60 * 60 * 1000) {
+      throw new BadRequestError(`Rooms can be booked up to ${maxBookingDaysAhead} days ahead`);
+    }
+
+    const schedules = await prisma.classSchedule.findMany({ where: { roomId: data.roomId, dayOfWeek: dayOfWeekForDate(data.bookingDate) } });
+    if (schedules.some(item => item.startMinute < slot.endMinute && item.endMinute > slot.startMinute)) {
+      throw new ConflictError('This room has a scheduled class during the selected slot');
+    }
+
+    try {
+      const booking = await prisma.booking.create({
+        data: {
+          userId,
+          roomId: data.roomId,
+          bookingDate: dateOnlyUtc(data.bookingDate),
+          slotStartMinute: data.slotStartMinute,
+          startTime: start,
+          endTime: end,
+          purpose: data.purpose,
+          status: BookingStatus.CONFIRMED,
+        },
+        include: { room: { include: { building: true } } },
+      });
+      await recordAudit({ actorId: userId, action: 'booking.create', targetType: 'Booking', targetId: booking.id, metadata: { bookingDate: data.bookingDate, slotStartMinute: data.slotStartMinute } });
+      publishChange('bookings', { users: [userId], roles: BOOKING_VIEWERS }, 'created', [booking.id]);
+      publishChange('rooms', { all: true }, 'updated', [booking.roomId]);
+      return booking;
+    } catch (error) {
+      if (error instanceof Error && (/bookings_active_room_date_slot_key/i.test(error.message) || /exclusion constraint/i.test(error.message))) {
+        throw new ConflictError('This room slot has just been booked by someone else');
+      }
+      throw error;
+    }
   }
 
   async createBooking(userId: string, data: { roomId: string; startTime: string; endTime: string; purpose?: string }) {

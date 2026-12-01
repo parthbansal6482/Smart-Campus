@@ -61,6 +61,7 @@ const envSchema = z
     // alert. Beyond this, the alert is still created immediately — it's
     // just left without a matched building rather than guessing wrong.
     BUILDING_MATCH_RADIUS_METERS: z.coerce.number().positive().default(300),
+    CAMPUS_TIMEZONE: z.string().default('Asia/Kolkata'),
 
     // Optional cafeteria opening hours (HH:MM, 24h, server local time). When both
     // are set, a requested pickup time outside them is rejected. Unset = no limit.

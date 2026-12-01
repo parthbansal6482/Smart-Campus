@@ -67,5 +67,6 @@ export const config = {
 
   campus: {
     buildingMatchRadiusMeters: env.BUILDING_MATCH_RADIUS_METERS,
+    timezone: env.CAMPUS_TIMEZONE,
   },
 };

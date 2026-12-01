@@ -493,6 +493,19 @@ paths:
         '200': { description: Updated }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /classrooms/calendar:
+    get:
+      tags: [Classrooms]
+      summary: Get weekday one-hour availability for every matching room
+      description: Returns nine campus slots from 09:00 to 18:00. Existing bookings and recurring classes are marked unavailable.
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date, example: '2026-12-04' } }
+        - { name: buildingId, in: query, schema: { type: string, format: uuid } }
+        - { name: roomId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Room calendar retrieved }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
   /classrooms/schedules:
     get:
       tags: [Classrooms]
@@ -569,6 +582,27 @@ paths:
       responses:
         '200': { description: Updated }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /classrooms/bookings/slot:
+    post:
+      tags: [Classrooms]
+      summary: Book one fixed weekday room slot
+      description: Slot start minutes are 540, 600, 660, 720, 780, 840, 900, 960, or 1020, representing one-hour slots between 09:00 and 18:00 in the campus timezone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roomId, bookingDate, slotStartMinute]
+              properties:
+                roomId: { type: string, format: uuid }
+                bookingDate: { type: string, format: date }
+                slotStartMinute: { type: integer, minimum: 540, maximum: 1020 }
+                purpose: { type: string, maxLength: 500 }
+      responses:
+        '201': { description: Room slot booked }
+        '409': { description: Slot was already booked or conflicts with a recurring class }
 
   /medical-help/emergencies/trigger:
     post:
