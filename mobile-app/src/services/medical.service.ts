@@ -58,6 +58,15 @@ export const medicalService = {
     return res.data.data;
   },
 
+  uploadPrescription: async (uri: string, fileName = 'prescription.jpg', mimeType = 'image/jpeg'): Promise<string> => {
+    const form = new FormData();
+    form.append('file', { uri, name: fileName, type: mimeType } as any);
+    const res = await api.post<{ success: boolean; data: { url: string } }>('/uploads', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data.url;
+  },
+
   cancelMedicineOrder: async (id: string): Promise<MedicineOrder> => {
     const res = await api.patch<{ success: boolean; data: MedicineOrder }>(`/medical-help/medicine-orders/${id}/status`, {
       status: 'CANCELLED',

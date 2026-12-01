@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useNavigation } from '@react-navigation/native';
 import { Pill, Search } from 'lucide-react-native';
 import { realtimeEvents, REALTIME_EVENTS } from '../services/realtimeEvents';
@@ -28,6 +29,7 @@ export const MedicineStoreScreen: React.FC = () => {
   const [fulfilment, setFulfilment] = useState<'PICKUP' | 'DELIVERY'>('PICKUP');
   const [placing, setPlacing] = useState(false);
   const [catalog, setCatalog] = useState<Medicine[]>([]);
+  const [prescriptionName, setPrescriptionName] = useState<string | null>(null);
 
   const loadCatalog = useCallback(() => {
     medicalService.getMedicines().then(setCatalog).catch(() => undefined);
@@ -69,18 +71,19 @@ export const MedicineStoreScreen: React.FC = () => {
   };
 
   const placeOrder = async () => {
-    if (needsPrescription) {
-      Alert.alert(
-        'Prescription required',
-        'This basket includes a prescription-only medicine — bring your prescription to the pharmacy counter to complete this order for now.'
-      );
-      return;
-    }
-
     setPlacing(true);
     try {
+      let prescriptionUrl: string | undefined;
+      if (needsPrescription) {
+        const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+        if (picked.canceled || !picked.assets?.[0]) return;
+        const asset = picked.assets[0];
+        prescriptionUrl = await medicalService.uploadPrescription(asset.uri, asset.fileName || 'prescription.jpg', asset.mimeType || 'image/jpeg');
+        setPrescriptionName(asset.fileName || 'Prescription attached');
+      }
       await medicalService.placeMedicineOrder({
         pickupOrDelivery: fulfilment,
+        prescriptionUrl,
         items: lines.map(m => ({ medicineId: m.id, quantity: basket[m.id] })),
       });
       setBasket({});
@@ -165,9 +168,10 @@ export const MedicineStoreScreen: React.FC = () => {
           />
           {needsPrescription && (
             <AppText variant="caption" tone="warn" style={styles.rxNote}>
-              Includes a prescription medicine — keep your prescription ready.
+              Includes a prescription medicine — you’ll attach a photo before placing the order.
             </AppText>
           )}
+          {prescriptionName && <AppText variant="caption" tone="ok" style={styles.rxNote}>Prescription attached: {prescriptionName}</AppText>}
           <Button
             title={`Order ${count} ${count === 1 ? 'item' : 'items'} · ${formatCurrency(total)}`}
             onPress={placeOrder}

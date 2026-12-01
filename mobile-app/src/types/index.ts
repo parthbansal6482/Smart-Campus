@@ -96,6 +96,8 @@ export interface MedicineOrder {
   pickupOrDelivery: string;
   deliveryAddress?: string;
   prescriptionUrl?: string;
+  prescriptionReviewStatus?: 'NOT_REQUIRED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  prescriptionReviewNote?: string;
   createdAt: string;
   items?: Array<{
     id: string;
