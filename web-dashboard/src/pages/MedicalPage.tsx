@@ -5,6 +5,7 @@ import { REALTIME_EVENTS } from '../services/socket';
 import {
   Consultation,
   Emergency,
+  EmergencyResponder,
   EmergencyStatus,
   Medicine,
   MedicineCategory,
@@ -39,6 +40,13 @@ type Section = 'emergencies' | 'orders' | 'medicines' | 'consultations';
 const categories: MedicineCategory[] = ['GENERAL', 'PAIN_RELIEF', 'FIRST_AID', 'COLD_FEVER', 'PRESCRIPTION_ONLY'];
 const LOW_STOCK = 20;
 
+const formatDuration = (milliseconds: number) => {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}m ${seconds % 60}s`;
+};
+
 interface MedicineForm {
   id?: string;
   name: string;
@@ -57,10 +65,13 @@ export const MedicalPage: React.FC = () => {
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [orders, setOrders] = useState<MedicineOrder[]>([]);
   const [consultations, setConsultations] = useState<Consultation[]>([]);
+  const [responders, setResponders] = useState<EmergencyResponder[]>([]);
+  const [responderSelections, setResponderSelections] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Emergency | null>(null);
   const [form, setForm] = useState<MedicineForm | null>(null);
   const [saving, setSaving] = useState(false);
+  const [, setClockTick] = useState(0);
 
   // Emergencies, pharmacy stock and orders, and consultations are all on this page, so any
   // medical change refetches all four (a failed list just keeps what's on screen).
@@ -75,6 +86,8 @@ export const MedicalPage: React.FC = () => {
     if (med.status === 'fulfilled') setMedicines(med.value);
     if (ord.status === 'fulfilled') setOrders(ord.value);
     if (con.status === 'fulfilled') setConsultations(con.value);
+    const availableResponders = await medicalService.getEmergencyResponders().catch(() => null);
+    if (availableResponders) setResponders(availableResponders);
   }, []);
 
   useEffect(() => {
@@ -88,15 +101,20 @@ export const MedicalPage: React.FC = () => {
     };
   }, [loadAll]);
 
+  useEffect(() => {
+    const interval = setInterval(() => setClockTick(n => n + 1), 15_000);
+    return () => clearInterval(interval);
+  }, []);
+
   const active = emergencies.filter(e => isEmergencyActive(e.status));
   const resolved = emergencies.filter(e => !isEmergencyActive(e.status));
   const openOrders = orders.filter(o => o.status !== 'DELIVERED' && o.status !== 'CANCELLED');
   const openConsultations = consultations.filter(c => c.status === 'REQUESTED' || c.status === 'SCHEDULED');
 
-  const updateEmergency = async (emergency: Emergency, status: EmergencyStatus) => {
+  const updateEmergency = async (emergency: Emergency, status: EmergencyStatus, responderId?: string) => {
     setBusyId(emergency.id);
     try {
-      const updated = await medicalService.updateEmergencyStatus(emergency.id, status);
+      const updated = await medicalService.updateEmergencyStatus(emergency.id, status, responderId);
       setEmergencies(prev => prev.map(e => (e.id === emergency.id ? updated : e)));
       toast.success(`${emergency.building?.name || 'Incident'}: ${emergencyLabel[status].toLowerCase()}`);
     } catch (err) {
@@ -206,6 +224,15 @@ export const MedicalPage: React.FC = () => {
               {active.map(e => {
                 const next = emergencyNextAction[e.status];
                 const reported = e.status === 'REPORTED';
+                const responderId = responderSelections[e.id] || e.responderId || '';
+                const acknowledgedMs = e.acknowledgedAt
+                  ? new Date(e.acknowledgedAt).getTime() - new Date(e.reportedAt).getTime()
+                  : Date.now() - new Date(e.reportedAt).getTime();
+                const acknowledged = Boolean(e.acknowledgedAt);
+                const acknowledgementOverdue = !acknowledged && acknowledgedMs >= 60_000;
+                const acknowledgementText = acknowledged
+                  ? `Acknowledged in ${formatDuration(acknowledgedMs)}`
+                  : `Awaiting acknowledgement · ${formatDuration(acknowledgedMs)}`;
                 return (
                   <Card key={e.id} className={reported ? 'border-critical-line' : undefined}>
                     <div className="p-5">
@@ -253,6 +280,33 @@ export const MedicalPage: React.FC = () => {
                         </div>
                       </dl>
 
+                      <div className="mt-4 rounded-lg border border-line bg-surface px-3 py-3">
+                        <div className="flex items-center justify-between gap-3 text-[13px]">
+                          <span className="text-ink-2">Dispatch acknowledgement</span>
+                          <Badge tone={acknowledgementOverdue ? 'critical' : acknowledged ? 'ok' : 'warn'} dot={false}>
+                            {acknowledgementText}
+                          </Badge>
+                        </div>
+                        {reported && (
+                          <div className="mt-3 flex items-end gap-2">
+                            <Select
+                              label="Responder"
+                              value={responderId}
+                              onChange={event => setResponderSelections(prev => ({ ...prev, [e.id]: event.target.value }))}
+                              className="h-9"
+                            >
+                              <option value="">Choose an active responder</option>
+                              {responders.map(responder => (
+                                <option key={responder.id} value={responder.id}>
+                                  {responder.name} · {responder.role === 'AMBULANCE_RESPONDER' ? 'Ambulance' : responder.role === 'ADMIN' ? 'Admin' : 'Medical'}
+                                </option>
+                              ))}
+                            </Select>
+                          </div>
+                        )}
+                        {acknowledgementOverdue && <p className="mt-2 text-xs text-critical">This incident has crossed the 60-second acknowledgement target.</p>}
+                      </div>
+
                       {e.description && (
                         <p className="mt-4 text-[13px] text-ink-2 leading-relaxed border-l-2 border-line pl-3">{e.description}</p>
                       )}
@@ -272,9 +326,10 @@ export const MedicalPage: React.FC = () => {
                           size="sm"
                           variant={reported ? 'danger' : 'primary'}
                           isLoading={busyId === e.id}
-                          onClick={() => updateEmergency(e, next.status)}
+                          disabled={reported && !responderId}
+                          onClick={() => updateEmergency(e, next.status, responderId || undefined)}
                         >
-                          {next.label}
+                          {reported ? 'Acknowledge & assign' : next.label}
                         </Button>
                       )}
                     </div>
