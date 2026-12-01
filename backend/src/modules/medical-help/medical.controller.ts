@@ -163,6 +163,15 @@ export class MedicalController {
     }
   }
 
+  async reviewPrescription(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = await medicalService.reviewPrescription(req.params.id, req.body.status, req.body.note, req.user!.userId);
+      return sendSuccess(res, updated, 'Prescription review recorded');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   // Consultations
   async getConsultations(req: Request, res: Response, next: NextFunction) {
     try {

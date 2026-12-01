@@ -6,7 +6,7 @@ import {
   orderListQuerySchema,
   upsertReviewSchema,
 } from '../../src/modules/cafeteria/cafeteria.schema';
-import { emergencyLocationPingSchema, locationTrailQuerySchema } from '../../src/modules/medical-help/medical.schema';
+import { emergencyLocationPingSchema, locationTrailQuerySchema, reviewPrescriptionSchema } from '../../src/modules/medical-help/medical.schema';
 import { createScheduleSchema, updateScheduleSchema } from '../../src/modules/classrooms/classrooms.schema';
 
 describe('createMenuItemSchema nutrition fields', () => {
@@ -82,6 +82,14 @@ describe('class schedule schemas', () => {
     expect(createScheduleSchema.safeParse({ body: { roomId, dayOfWeek: 2, startMinute: 540, endMinute: 600, courseName: 'Algorithms' } }).success).toBe(true);
     expect(createScheduleSchema.safeParse({ body: { roomId, dayOfWeek: 2, startMinute: 600, endMinute: 540 } }).success).toBe(false);
     expect(updateScheduleSchema.safeParse({ body: { startMinute: 700, endMinute: 650 } }).success).toBe(false);
+  });
+});
+
+describe('reviewPrescriptionSchema', () => {
+  it('accepts approval and rejection decisions with an optional note', () => {
+    expect(reviewPrescriptionSchema.safeParse({ body: { status: 'APPROVED' } }).success).toBe(true);
+    expect(reviewPrescriptionSchema.safeParse({ body: { status: 'REJECTED', note: 'Image is not legible' } }).success).toBe(true);
+    expect(reviewPrescriptionSchema.safeParse({ body: { status: 'PENDING' } }).success).toBe(false);
   });
 });
 

@@ -62,6 +62,7 @@ npm run dev
 - **Users:** `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id/role`
 - **Classrooms:** `GET /api/v1/classrooms/buildings`, `GET /api/v1/classrooms/rooms`, `GET /api/v1/classrooms/rooms/available`, `GET/POST/PATCH/DELETE /api/v1/classrooms/schedules`, `POST /api/v1/classrooms/bookings`, `PATCH /api/v1/classrooms/rooms/:id/facilities`
 - **Emergency:** `POST /api/v1/emergency/trigger`, `GET /api/v1/emergency/active`, `PATCH /api/v1/emergency/:id/status`
+- **Pharmacy:** `POST /api/v1/medical-help/medicine-orders`, `PATCH /api/v1/medical-help/medicine-orders/:id/prescription`, `PATCH /api/v1/medical-help/medicine-orders/:id/status`
 - **Cafeteria:** `GET /api/v1/cafeteria/menu`, `POST /api/v1/cafeteria/orders`, `PATCH /api/v1/cafeteria/orders/:id/status`
 
 Emergency location updates accept an optional client-generated `clientId`. The mobile app queues up to 120 fixes in AsyncStorage when connectivity is unavailable, replays them in order, and safely retries the same fix without creating duplicate trail points. Deploy the accompanying Prisma migration before enabling this build:

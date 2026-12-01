@@ -455,6 +455,10 @@ export class MedicalService {
       throw new ForbiddenError('Only medical staff can update this status');
     }
 
+    if (status !== MedicineOrderStatus.CANCELLED && existing.prescriptionReviewStatus !== 'NOT_REQUIRED' && existing.prescriptionReviewStatus !== 'APPROVED') {
+      throw new ConflictError(`Prescription must be approved before this order can become ${status.toLowerCase()}`);
+    }
+
     const order = await prisma.$transaction(async tx => {
       // Cancelling releases the stock this order had reserved, so it's
       // available again instead of being lost.
@@ -484,6 +488,36 @@ export class MedicalService {
     }
 
     return order;
+  }
+
+  async reviewPrescription(id: string, status: 'APPROVED' | 'REJECTED', note: string | undefined, reviewerId: string) {
+    const existing = await prisma.medicineOrder.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundError('Medicine order not found');
+    if (!existing.prescriptionUrl) throw new BadRequestError('This order has no prescription attached');
+    if (existing.status === MedicineOrderStatus.CANCELLED || existing.status === MedicineOrderStatus.DELIVERED) {
+      throw new ConflictError('This order is already closed');
+    }
+
+    const updated = await prisma.medicineOrder.update({
+      where: { id },
+      data: {
+        prescriptionReviewStatus: status,
+        prescriptionReviewNote: note?.trim() || null,
+        prescriptionReviewedAt: new Date(),
+        prescriptionReviewedById: reviewerId,
+      },
+      include: { user: { select: { id: true, name: true, phone: true, email: true } }, items: { include: { medicine: true } } },
+    });
+    await notifyUser({
+      userId: updated.userId,
+      type: 'MEDICINE_ORDER',
+      title: status === 'APPROVED' ? 'Prescription approved' : 'Prescription needs attention',
+      body: status === 'APPROVED' ? `Your order #${updated.orderNumber} can now be prepared` : note?.trim() || `Please contact the pharmacy about order #${updated.orderNumber}`,
+      data: { medicineOrderId: id, prescriptionReviewStatus: status },
+    });
+    await recordAudit({ actorId: reviewerId, action: 'medicine_order.prescription_review', targetType: 'MedicineOrder', targetId: id, metadata: { status, note: note?.trim() || null } });
+    publishChange('medicineOrders', { users: [updated.userId], roles: PHARMACY_ROLES }, 'updated', [id]);
+    return updated;
   }
 
   // --- CONSULTATIONS & TALK TO STAFF ---

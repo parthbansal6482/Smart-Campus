@@ -57,6 +57,13 @@ enum MedicineOrderStatus {
   CANCELLED
 }
 
+enum PrescriptionReviewStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum ConsultationType {
   CHAT
   CALLBACK
@@ -361,6 +368,10 @@ model MedicineOrder {
   pickupOrDelivery  String              @default("PICKUP") @map("pickup_or_delivery")
   deliveryAddress   String?             @map("delivery_address")
   prescriptionUrl   String?             @map("prescription_url")
+  prescriptionReviewStatus PrescriptionReviewStatus @default(NOT_REQUIRED) @map("prescription_review_status")
+  prescriptionReviewNote   String?       @map("prescription_review_note")
+  prescriptionReviewedAt   DateTime?     @map("prescription_reviewed_at")
+  prescriptionReviewedById String?       @map("prescription_reviewed_by_id")
   createdAt         DateTime            @default(now()) @map("created_at")
 
   user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)

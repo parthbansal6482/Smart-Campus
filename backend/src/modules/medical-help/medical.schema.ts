@@ -81,6 +81,13 @@ export const updateMedicineOrderStatusSchema = z.object({
   }),
 });
 
+export const reviewPrescriptionSchema = z.object({
+  body: z.object({
+    status: z.enum(['APPROVED', 'REJECTED']),
+    note: z.string().max(500).optional(),
+  }),
+});
+
 export const requestConsultationSchema = z.object({
   body: z.object({
     type: z.nativeEnum(ConsultationType).default(ConsultationType.CALLBACK),
