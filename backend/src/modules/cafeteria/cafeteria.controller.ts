@@ -197,6 +197,18 @@ export class CafeteriaController {
       return next(error);
     }
   }
+
+  async collectOrder(req: Request, res: Response, next: NextFunction) {
+    try {
+      const order = await cafeteriaService.collectOrder(req.params.id, req.body.orderToken, {
+        userId: req.user!.userId,
+        role: req.user!.role,
+      });
+      return sendSuccess(res, order, 'Order collected with token verification');
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 export const cafeteriaController = new CafeteriaController();

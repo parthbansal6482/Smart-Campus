@@ -87,6 +87,12 @@ export const updateOrderStatusSchema = z.object({
   }),
 });
 
+export const collectOrderSchema = z.object({
+  body: z.object({
+    orderToken: z.string().trim().min(1, 'Order token is required').max(20),
+  }),
+});
+
 export const createOfferSchema = z.object({
   body: z.object({
     title: z.string().min(2),

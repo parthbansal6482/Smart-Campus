@@ -7,6 +7,7 @@ import {
   updateMenuItemSchema,
   createOrderSchema,
   updateOrderStatusSchema,
+  collectOrderSchema,
   createOfferSchema,
   updateOfferSchema,
   upsertReviewSchema,
@@ -50,5 +51,6 @@ router.get('/orders/:id', cafeteriaController.getOrderById);
 router.get('/orders/:id/reorder', cafeteriaController.getReorderLines);
 router.post('/orders', validate(createOrderSchema), cafeteriaController.createOrder);
 router.patch('/orders/:id/status', validate(updateOrderStatusSchema), cafeteriaController.updateOrderStatus);
+router.post('/orders/:id/collect', requireRoles(Role.CAFETERIA_STAFF, Role.ADMIN), validate(collectOrderSchema), cafeteriaController.collectOrder);
 
 export const cafeteriaRoutes = router;

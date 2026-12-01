@@ -439,6 +439,9 @@ export class CafeteriaService {
     if (order.status === OrderStatus.COLLECTED || order.status === OrderStatus.CANCELLED) {
       throw new ConflictError(`This order is already ${order.status.toLowerCase()} and can no longer be changed`);
     }
+    if (status === OrderStatus.COLLECTED) {
+      throw new ConflictError('Ready orders must be collected with the customer order token');
+    }
     if (!canTransition(order.status, status)) {
       throw new ConflictError(`An order that is ${order.status.toLowerCase()} can't be moved to ${status.toLowerCase()}`);
     }
@@ -510,6 +513,18 @@ export class CafeteriaService {
     }
 
     return updated;
+  }
+
+  async collectOrder(id: string, orderToken: string, actor: { userId: string; role: Role }) {
+    const order = await prisma.order.findUnique({ where: { id } });
+    if (!order) throw new NotFoundError('Order not found');
+    if (order.orderToken.toUpperCase() !== orderToken.trim().toUpperCase()) {
+      throw new ConflictError('Order token does not match');
+    }
+    if (order.status !== OrderStatus.READY) {
+      throw new ConflictError('Only ready orders can be collected');
+    }
+    return this.updateOrderStatus(id, OrderStatus.COLLECTED, actor);
   }
 
   // Reviews
