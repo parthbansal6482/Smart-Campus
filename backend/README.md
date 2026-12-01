@@ -60,6 +60,7 @@ npm run dev
 
 - **Auth:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
 - **Account trust:** `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-verification`
+- **Analytics:** `GET /api/v1/analytics/overview?days=14` (admin only)
 - **Users:** `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id/role`
 - **Classrooms:** `GET /api/v1/classrooms/buildings`, `GET /api/v1/classrooms/rooms`, `GET /api/v1/classrooms/rooms/available`, `GET/POST/PATCH/DELETE /api/v1/classrooms/schedules`, `POST /api/v1/classrooms/bookings`, `PATCH /api/v1/classrooms/rooms/:id/facilities`
 - **Emergency:** `POST /api/v1/emergency/trigger`, `GET /api/v1/emergency/active`, `PATCH /api/v1/emergency/:id/status`

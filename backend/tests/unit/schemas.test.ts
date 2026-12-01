@@ -10,6 +10,7 @@ import { emergencyLocationPingSchema, locationTrailQuerySchema, reviewPrescripti
 import { createScheduleSchema, updateScheduleSchema } from '../../src/modules/classrooms/classrooms.schema';
 import { verifyEmailSchema } from '../../src/modules/auth/auth.schema';
 import { collectOrderSchema } from '../../src/modules/cafeteria/cafeteria.schema';
+import { analyticsOverviewSchema } from '../../src/modules/analytics/analytics.schema';
 
 describe('createMenuItemSchema nutrition fields', () => {
   const base = { name: 'Rajma rice', price: 80 };
@@ -107,6 +108,15 @@ describe('collectOrderSchema', () => {
     expect(collectOrderSchema.safeParse({ body: { orderToken: '#ORD-0042' } }).success).toBe(true);
     expect(collectOrderSchema.safeParse({ body: { orderToken: '   ' } }).success).toBe(false);
     expect(collectOrderSchema.safeParse({ body: { orderToken: 'x'.repeat(21) } }).success).toBe(false);
+  });
+});
+
+describe('analyticsOverviewSchema', () => {
+  it('defaults the range and bounds it to a useful window', () => {
+    expect(analyticsOverviewSchema.parse({ query: {} }).query.days).toBe(14);
+    expect(analyticsOverviewSchema.parse({ query: { days: '31' } }).query.days).toBe(31);
+    expect(analyticsOverviewSchema.safeParse({ query: { days: '6' } }).success).toBe(false);
+    expect(analyticsOverviewSchema.safeParse({ query: { days: '32' } }).success).toBe(false);
   });
 });
 
