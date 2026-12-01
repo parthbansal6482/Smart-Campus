@@ -9,16 +9,18 @@ export const VerifyEmailPage: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = useMemo(() => params.get('token') || '', [params]);
-  const [state, setState] = useState<'loading' | 'success' | 'error'>(token ? 'loading' : 'error');
-  const [message, setMessage] = useState(token ? '' : 'This verification link is missing its token.');
+  const supabaseAccessToken = useMemo(() => new URLSearchParams(window.location.hash.replace(/^#/, '')).get('access_token') || '', []);
+  const [state, setState] = useState<'loading' | 'success' | 'error'>(token || supabaseAccessToken ? 'loading' : 'error');
+  const [message, setMessage] = useState(token || supabaseAccessToken ? '' : 'This verification link is missing its token.');
 
   useEffect(() => {
-    if (!token) return;
-    authService.verifyEmail(token).then(() => setState('success')).catch(error => {
+    if (!token && !supabaseAccessToken) return;
+    const verify = token ? authService.verifyEmail(token) : authService.verifySupabaseEmail(supabaseAccessToken);
+    verify.then(() => setState('success')).catch(error => {
       setState('error');
       setMessage(getErrorMessage(error, 'This verification link is invalid or expired.'));
     });
-  }, [token]);
+  }, [token, supabaseAccessToken]);
 
   if (state === 'loading') return <div className="text-center text-sm text-ink-3 py-12">Verifying your email…</div>;
   if (state === 'success') {

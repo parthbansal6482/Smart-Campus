@@ -7,6 +7,11 @@ export const config = {
   port: env.PORT,
   appBaseUrl: env.APP_BASE_URL,
   clientUrl: env.CLIENT_URL,
+  supabase: {
+    url: env.SUPABASE_URL,
+    anonKey: env.SUPABASE_ANON_KEY,
+    enabled: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
+  },
 
   jwt: {
     secret: env.JWT_SECRET,
@@ -55,6 +60,9 @@ export const config = {
     pass: env.SMTP_PASS,
     from: env.SMTP_FROM,
     configured: Boolean(env.SMTP_HOST && env.SMTP_PORT),
+  },
+  email: {
+    configured: Boolean((env.SMTP_HOST && env.SMTP_PORT) || (env.SUPABASE_URL && env.SUPABASE_ANON_KEY)),
   },
 
   campus: {

@@ -37,6 +37,10 @@ export const authService = {
     await api.post('/auth/verify-email', { token });
   },
 
+  verifySupabaseEmail: async (accessToken: string): Promise<void> => {
+    await api.post('/auth/verify-supabase-email', { accessToken });
+  },
+
   resendVerification: async (): Promise<void> => {
     await api.post('/auth/resend-verification');
   },

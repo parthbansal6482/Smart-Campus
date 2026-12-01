@@ -291,6 +291,24 @@ paths:
         '200': { description: Email verified }
         '400': { $ref: '#/components/responses/ValidationError' }
 
+  /auth/verify-supabase-email:
+    post:
+      tags: [Auth]
+      summary: Synchronize a Supabase-confirmed email into the campus account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessToken]
+              properties:
+                accessToken: { type: string }
+      responses:
+        '200': { description: Email verified }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /auth/resend-verification:
     post:
       tags: [Auth]

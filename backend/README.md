@@ -59,7 +59,11 @@ npm run dev
 ## API Routes Overview
 
 - **Auth:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
-- **Account trust:** `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-verification`
+- **Account trust:** `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/verify-supabase-email`, `POST /api/v1/auth/resend-verification`. New public registrations use Supabase Auth when `SUPABASE_URL` and `SUPABASE_ANON_KEY` are configured; existing admin/seeded accounts remain compatible.
+
+### Supabase Auth email setup
+
+Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env`, enable the Email provider and Confirm email in Supabase Authentication settings, and add `CLIENT_URL/verify-email` to the Supabase Redirect URLs. Then run `npx prisma migrate deploy`, `npx prisma generate`, and restart the backend. New registrations will receive Supabase's confirmation email; the dashboard callback synchronizes the verified timestamp into the campus `users` table.
 - **Analytics:** `GET /api/v1/analytics/overview?days=14` (admin only)
 - **Notifications:** `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`, `PATCH /api/v1/notifications/read-all`
 - **Users:** `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id/role`

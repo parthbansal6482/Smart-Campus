@@ -7,6 +7,7 @@ import { ConflictError, ForbiddenError, LockedError, NotFoundError, Unauthorized
 import { generateAccessToken } from '../../utils/jwt';
 import { generateOpaqueToken, hashToken } from '../../utils/secureTokens';
 import { sendEmail } from '../../services/email.service';
+import { supabaseAuthService } from '../../services/supabaseAuth.service';
 import { recordAudit } from '../../utils/audit';
 
 import { ADMINS, publishChange } from '../../sockets/liveSync';
@@ -48,6 +49,18 @@ export interface SessionMeta {
 }
 
 export class AuthService {
+  private async createSupabaseUser(input: RegisterInput) {
+    try {
+      return await supabaseAuthService.signUp(input);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to create the Supabase account';
+      if (/already registered|already exists|user already/i.test(message)) {
+        throw new ConflictError('A user with this email already exists');
+      }
+      throw new UnauthorizedError(`Supabase signup failed: ${message}`);
+    }
+  }
+
   private async issueTokenPair(user: { id: string; email: string; role: Role }, meta?: SessionMeta) {
     const accessToken = generateAccessToken({ userId: user.id, email: user.email, role: user.role });
 
@@ -72,6 +85,7 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+    const supabaseUser = supabaseAuthService.enabled ? await this.createSupabaseUser(input) : null;
 
     // Public signup can only ever create a STUDENT — see auth.schema.ts.
     const user = await prisma.user.create({
@@ -82,12 +96,13 @@ export class AuthService {
         role: Role.STUDENT,
         phone: input.phone,
         verificationRequired: true,
+        supabaseUserId: supabaseUser?.id,
       },
       select: publicUserSelect,
     });
 
     const tokens = await this.issueTokenPair(user, meta);
-    await this.sendVerificationEmail(user.id, user.name, user.email);
+    if (!supabaseAuthService.enabled) await this.sendVerificationEmail(user.id, user.name, user.email);
     await recordAudit({ actorId: user.id, action: 'auth.register', targetType: 'User', targetId: user.id });
     publishChange('users', { roles: ADMINS }, 'created', [user.id]);
 
@@ -112,7 +127,21 @@ export class AuthService {
       throw new LockedError(`Too many failed attempts. Try again in ${minutesLeft} minute(s).`);
     }
 
-    const isMatch = await bcrypt.compare(input.password, user.passwordHash);
+    let isMatch = false;
+    if (supabaseAuthService.enabled && user.supabaseUserId) {
+      try {
+        const supabaseUser = await supabaseAuthService.signIn(input.email, input.password);
+        isMatch = !!supabaseUser;
+        if (supabaseUser?.email_confirmed_at && !user.emailVerifiedAt) {
+          await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date(supabaseUser.email_confirmed_at) } });
+          user.emailVerifiedAt = new Date(supabaseUser.email_confirmed_at);
+        }
+      } catch {
+        throw new UnauthorizedError('Invalid email, password, or unverified email');
+      }
+    } else {
+      isMatch = await bcrypt.compare(input.password, user.passwordHash);
+    }
 
     if (!isMatch) {
       // A lock that has since expired starts a fresh count — otherwise the
@@ -309,8 +338,33 @@ If you did not create this account, you can ignore this email.`,
     if (!user) throw new UnauthorizedError('User session invalid');
     if (user.emailVerifiedAt) return { message: 'This email is already verified.' };
     await prisma.emailVerificationToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
-    await this.sendVerificationEmail(user.id, user.name, user.email);
+    if (supabaseAuthService.enabled) {
+      try {
+        await supabaseAuthService.resendSignup(user.email);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unable to resend the verification email';
+        throw new UnauthorizedError(message);
+      }
+    } else {
+      await this.sendVerificationEmail(user.id, user.name, user.email);
+    }
     return { message: 'A new verification link has been sent.' };
+  }
+
+  async syncSupabaseEmailVerification(accessToken: string) {
+    if (!supabaseAuthService.enabled) throw new UnauthorizedError('Supabase Auth is not configured');
+    let supabaseUser;
+    try {
+      supabaseUser = await supabaseAuthService.getUser(accessToken);
+    } catch {
+      throw new UnauthorizedError('Invalid Supabase verification session');
+    }
+    if (!supabaseUser?.email_confirmed_at) throw new UnauthorizedError('This email has not been verified by Supabase');
+    const user = await prisma.user.findUnique({ where: { supabaseUserId: supabaseUser.id } });
+    if (!user) throw new NotFoundError('Campus account not found');
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date(supabaseUser.email_confirmed_at) } });
+    await recordAudit({ actorId: user.id, action: 'auth.email_verified', targetType: 'User', targetId: user.id });
+    publishChange('users', { users: [user.id], roles: ADMINS }, 'updated', [user.id]);
   }
 
   async getMe(userId: string) {

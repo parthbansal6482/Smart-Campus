@@ -9,6 +9,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   verifyEmailSchema,
+  verifySupabaseEmailSchema,
 } from './auth.schema';
 import { authenticate } from '../../middleware/authGuard';
 import { loginLimiter, passwordResetLimiter } from '../../middleware/rateLimiter';
@@ -25,6 +26,7 @@ router.delete('/sessions/:id', authenticate, authController.revokeSession);
 router.post('/forgot-password', passwordResetLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
 router.post('/reset-password', validate(resetPasswordSchema), authController.resetPassword);
 router.post('/verify-email', validate(verifyEmailSchema), authController.verifyEmail);
+router.post('/verify-supabase-email', validate(verifySupabaseEmailSchema), authController.verifySupabaseEmail);
 router.post('/resend-verification', authenticate, authController.resendVerification);
 router.get('/me', authenticate, authController.me);
 

@@ -98,6 +98,15 @@ export class AuthController {
     }
   }
 
+  async verifySupabaseEmail(req: Request, res: Response, next: NextFunction) {
+    try {
+      await authService.syncSupabaseEmailVerification(req.body.accessToken);
+      return sendSuccess(res, null, 'Email verified successfully');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async resendVerification(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await authService.resendVerification(req.user!.userId);

@@ -121,6 +121,7 @@ model User {
   phone               String?
   emailVerifiedAt     DateTime?     @map("email_verified_at")
   verificationRequired Boolean     @default(false) @map("verification_required")
+  supabaseUserId      String?       @unique @map("supabase_user_id")
   isActive            Boolean       @default(true) @map("is_active")
   expoPushToken       String?       @map("expo_push_token")
   failedLoginAttempts Int           @default(0) @map("failed_login_attempts")

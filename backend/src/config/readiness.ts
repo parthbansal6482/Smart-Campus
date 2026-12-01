@@ -29,10 +29,10 @@ export const getReadinessReport = async (): Promise<ReadinessReport> => {
     database = { status: 'unavailable', detail: 'unreachable' };
   }
 
-  const emailConfigured = config.smtp.configured;
+  const emailConfigured = config.email.configured;
   const email: ReadinessCheck = emailConfigured
     ? { status: 'ok', detail: 'smtp configured' }
-    : { status: config.isProduction ? 'degraded' : 'degraded', detail: 'console fallback' };
+    : { status: 'degraded', detail: 'console fallback' };
 
   const storageIsDurable = config.storage.driver === 's3';
   const storage: ReadinessCheck = storageIsDurable
@@ -40,7 +40,7 @@ export const getReadinessReport = async (): Promise<ReadinessReport> => {
     : { status: config.isProduction ? 'degraded' : 'degraded', detail: 'local disk' };
 
   const warnings: string[] = [];
-  if (!emailConfigured) warnings.push('SMTP is not configured; password-reset and transactional email are console-only.');
+  if (!emailConfigured) warnings.push('No SMTP or Supabase Auth email provider is configured; transactional email is console-only.');
   if (!storageIsDurable) warnings.push('Storage uses local disk; uploaded files may be lost on ephemeral redeploys.');
   if (database.status !== 'ok') warnings.push('Database is unreachable; API requests requiring persistence will fail.');
 

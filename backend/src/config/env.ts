@@ -69,6 +69,8 @@ const envSchema = z
 
     APP_BASE_URL: z.string().url().default('http://localhost:5000'),
     CLIENT_URL: z.string().url().default('http://localhost:5173'),
+    SUPABASE_URL: z.string().url().optional(),
+    SUPABASE_ANON_KEY: z.string().optional(),
   })
   .refine(data => !(data.NODE_ENV === 'production' && !data.JWT_SECRET), {
     message: 'JWT_SECRET must be set explicitly in production — refusing to start with a fallback secret.',
