@@ -24,6 +24,7 @@ router.use(authenticate);
 // Emergency Track
 router.post('/emergencies/trigger', emergencyLimiter, validate(triggerEmergencySchema), medicalController.triggerEmergency);
 router.get('/emergencies/active', requireRoles(Role.MEDICAL_STAFF, Role.AMBULANCE_RESPONDER, Role.ADMIN), medicalController.getActiveEmergencies);
+router.get('/responders', requireRoles(Role.MEDICAL_STAFF, Role.AMBULANCE_RESPONDER, Role.ADMIN), medicalController.getEmergencyResponders);
 router.get('/emergencies', medicalController.getAllEmergencies);
 router.patch(
   '/emergencies/:id/status',

@@ -53,6 +53,14 @@ export class MedicalService {
     });
   }
 
+  async getEmergencyResponders() {
+    return prisma.user.findMany({
+      where: { isActive: true, role: { in: RESPONDER_ROLES } },
+      select: { id: true, name: true, email: true, phone: true, role: true },
+      orderBy: [{ role: 'asc' }, { name: 'asc' }],
+    });
+  }
+
   async getAllEmergencies(params: { userId?: string; skip: number; take: number }) {
     const where = params.userId ? { userId: params.userId } : undefined;
     const [emergencies, total] = await prisma.$transaction([
@@ -147,6 +155,14 @@ export class MedicalService {
     const allowedNext = ALLOWED_TRANSITIONS[emergency.status];
     if (!allowedNext.includes(status)) {
       throw new ConflictError(`Cannot move an emergency from ${emergency.status} to ${status}`);
+    }
+
+    if (responderId) {
+      const responder = await prisma.user.findFirst({
+        where: { id: responderId, isActive: true, role: { in: RESPONDER_ROLES } },
+        select: { id: true },
+      });
+      if (!responder) throw new BadRequestError('Selected responder is not active or does not have a medical role');
     }
 
     const updated = await prisma.emergency.update({

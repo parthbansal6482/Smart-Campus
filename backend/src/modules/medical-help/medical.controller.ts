@@ -15,6 +15,15 @@ export class MedicalController {
     }
   }
 
+  async getEmergencyResponders(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await medicalService.getEmergencyResponders();
+      return sendSuccess(res, data, 'Emergency responders retrieved');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async getAllEmergencies(req: Request, res: Response, next: NextFunction) {
     try {
       const isStaff = req.user?.role === Role.MEDICAL_STAFF || req.user?.role === Role.AMBULANCE_RESPONDER || req.user?.role === Role.ADMIN;
