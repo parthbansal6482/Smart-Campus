@@ -64,7 +64,9 @@ export const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000,
+  // Supabase signup can take longer than ordinary API reads because it creates
+  // the Auth user and queues the confirmation email before responding.
+  timeout: 30000,
 });
 
 api.interceptors.request.use(
