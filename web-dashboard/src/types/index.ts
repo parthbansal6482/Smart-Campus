@@ -27,6 +27,16 @@ export interface AuditLog {
   actor: Pick<User, 'id' | 'name' | 'email' | 'role'>;
 }
 
+export interface Notification {
+  id: string;
+  type: 'EMERGENCY' | 'BOOKING' | 'ORDER' | 'MEDICINE_ORDER' | 'CONSULTATION' | 'SYSTEM';
+  title: string;
+  body: string;
+  read: boolean;
+  data?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface Building {
   id: string;
   name: string;
