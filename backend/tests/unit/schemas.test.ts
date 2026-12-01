@@ -9,6 +9,7 @@ import {
 import { emergencyLocationPingSchema, locationTrailQuerySchema, reviewPrescriptionSchema } from '../../src/modules/medical-help/medical.schema';
 import { createScheduleSchema, updateScheduleSchema } from '../../src/modules/classrooms/classrooms.schema';
 import { verifyEmailSchema } from '../../src/modules/auth/auth.schema';
+import { collectOrderSchema } from '../../src/modules/cafeteria/cafeteria.schema';
 
 describe('createMenuItemSchema nutrition fields', () => {
   const base = { name: 'Rajma rice', price: 80 };
@@ -98,6 +99,14 @@ describe('verifyEmailSchema', () => {
   it('requires a non-empty verification token', () => {
     expect(verifyEmailSchema.safeParse({ body: { token: 'opaque-token' } }).success).toBe(true);
     expect(verifyEmailSchema.safeParse({ body: { token: '' } }).success).toBe(false);
+  });
+});
+
+describe('collectOrderSchema', () => {
+  it('requires a bounded customer-facing order token', () => {
+    expect(collectOrderSchema.safeParse({ body: { orderToken: '#ORD-0042' } }).success).toBe(true);
+    expect(collectOrderSchema.safeParse({ body: { orderToken: '   ' } }).success).toBe(false);
+    expect(collectOrderSchema.safeParse({ body: { orderToken: 'x'.repeat(21) } }).success).toBe(false);
   });
 });
 
