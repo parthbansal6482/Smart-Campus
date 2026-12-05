@@ -15,6 +15,7 @@ export const REALTIME_EVENTS = {
   settingsChanged: 'realtime:settings-changed',
   classroomsChanged: 'realtime:classrooms-changed',
   medicalChanged: 'realtime:medical-changed',
+  electricalChanged: 'realtime:electrical-changed',
 } as const;
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api/v1';
@@ -39,6 +40,7 @@ const RESOURCE_EVENTS: Record<string, string[]> = {
   users: [REALTIME_EVENTS.usersChanged],
   notifications: [REALTIME_EVENTS.notificationsChanged],
   settings: [REALTIME_EVENTS.settingsChanged],
+  electrical: [REALTIME_EVENTS.electricalChanged],
 };
 
 const dispatch = (name: string, detail?: unknown) => window.dispatchEvent(new CustomEvent(name, { detail }));

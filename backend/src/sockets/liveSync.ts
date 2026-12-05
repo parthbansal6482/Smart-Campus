@@ -18,7 +18,8 @@ export type SyncResource =
   | 'consultations'
   | 'users'
   | 'notifications'
-  | 'settings';
+  | 'settings'
+  | 'electrical';
 
 export interface SyncAudience {
   /** Everyone signed in. Only for data every signed-in user can already read (menu, rooms, medicines...). */

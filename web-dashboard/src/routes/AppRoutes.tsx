@@ -17,6 +17,7 @@ import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { HistoryPage } from '../pages/HistoryPage';
+import { ClassElcManagePage } from '../pages/ClassElcManagePage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -37,6 +38,7 @@ export const AppRoutes: React.FC = () => {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/users" element={<UsersPage />} />
             <Route path="/audit-log" element={<AuditLogPage />} />
+            <Route path="/class-electrical" element={<ClassElcManagePage />} />
           </Route>
 
           {/* Every signed-in user may view the calendar and book their own room slots.

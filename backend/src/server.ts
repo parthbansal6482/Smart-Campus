@@ -4,6 +4,7 @@ import { initSocketServer } from './sockets/socket.server';
 import { config } from './config';
 import { prisma } from './config/db';
 import { logger } from './utils/logger';
+import { startElectricalMqtt, stopElectricalMqtt } from './modules/class-electrical/electrical.service';
 
 const startServer = async () => {
   try {
@@ -16,6 +17,7 @@ const startServer = async () => {
     const httpServer = http.createServer(app);
 
     initSocketServer(httpServer);
+    startElectricalMqtt();
 
     httpServer.listen(config.port, () => {
       logger.info(`🚀 Smart Campus Backend server running on port ${config.port} (${config.env})`);
@@ -31,6 +33,7 @@ const startServer = async () => {
     const shutdown = async (signal: string) => {
       if (shuttingDown) return;
       shuttingDown = true;
+      stopElectricalMqtt();
       logger.info(`${signal} received — shutting down gracefully`);
 
       const forceExitTimer = setTimeout(() => {

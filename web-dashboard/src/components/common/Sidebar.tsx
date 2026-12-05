@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Bell, LayoutGrid, DoorOpen, FileClock, HeartPulse, UtensilsCrossed, Users, Settings, LogOut, LucideIcon, Activity } from 'lucide-react';
+import { Bell, LayoutGrid, DoorOpen, FileClock, HeartPulse, UtensilsCrossed, Users, Settings, LogOut, LucideIcon, Activity, Zap } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { Role } from '../../types';
 import { cn } from '../../lib/utils';
@@ -28,6 +28,7 @@ const sections: { title?: string; items: NavItem[] }[] = [
     title: 'Operations',
     items: [
       { label: 'Classrooms', path: '/classroom', icon: DoorOpen, roles: ['ADMIN', 'FACULTY'] },
+      { label: 'ClassElcManage', path: '/class-electrical', icon: Zap, roles: ['ADMIN'] },
       {
         label: 'Medical help',
         path: '/medical-help',

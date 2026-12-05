@@ -267,11 +267,27 @@ model Room {
   building     Building    @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   bookings     Booking[]
   schedules    ClassSchedule[]
+  electrical   RoomElectricalSettings?
 
   @@unique([buildingId, roomNumber])
   @@index([buildingId])
   @@index([isOccupied])
   @@map("rooms")
+}
+
+model RoomElectricalSettings {
+  roomId       String @id @map("room_id")
+  mode         ElectricalMode @default(AUTOMATIC)
+  delayMinutes Int @default(20) @map("delay_minutes")
+  relayNames   Json @default("{}") @map("relay_names")
+  room         Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("room_electrical_settings")
+}
+
+enum ElectricalMode {
+  AUTOMATIC
+  MANUAL
 }
 
 // A recurring, timetabled class. Distinct from Booking (one-off reservations

@@ -18,6 +18,7 @@ import { auditRoutes } from './modules/audit/audit.routes';
 import { settingsRoutes } from './modules/settings/settings.routes';
 import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { historyRoutes } from './modules/history/history.routes';
+import { electricalRoutes } from './modules/class-electrical/electrical.routes';
 import { sendSuccess } from './utils/response';
 import { NotFoundError } from './utils/errors';
 import { config } from './config';
@@ -134,6 +135,7 @@ export const createApp = (): Application => {
   app.use('/api/v1/settings', settingsRoutes);
   app.use('/api/v1/analytics', analyticsRoutes);
   app.use('/api/v1/history', historyRoutes);
+  app.use('/api/v1/class-electrical', electricalRoutes);
 
   // 404 handler
   app.use('*', (req: Request, res: Response, next) => {
