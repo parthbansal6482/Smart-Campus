@@ -12,3 +12,7 @@ yarn-error.log*
 .expo/
 .vscode/
 coverage/
+.tooling/
+.pio/
+firmware/include/secrets.h
+firmware/arduino/*/secrets.h

@@ -70,6 +70,43 @@ npm start
 # Runs on Expo SDK 57 (Compatible with Expo Go app)
 ```
 
+## Run the backend on a homelab
+
+Copy this checkout to the server and run these commands from the repository root. The stack uses Docker Compose v2.24 or newer and runs the backend, PostgreSQL, and a one-time Prisma migration service.
+
+```bash
+cp .env.homelab.example .env
+openssl rand -hex 32
+openssl rand -hex 48
+```
+
+Put the generated values in `POSTGRES_PASSWORD` and `JWT_SECRET`, respectively. Set `APP_BASE_URL` to the address the clients will use. Set `CLIENT_URL` to the dashboard URL and `CORS_ORIGINS` to the comma-separated browser origins that should be allowed to connect. If you use a reverse proxy, forward HTTP and WebSocket traffic to port 5001. You can set `BACKEND_PORT=127.0.0.1:5001` when the proxy runs on the same host.
+
+```bash
+docker compose up -d --build --wait
+docker compose ps
+curl http://localhost:5001/health
+```
+
+The API runs on port 5001 by default. PostgreSQL and local uploads each have a named volume. The migration service runs before the API starts. The database starts empty, so register an account through the mobile app. To give that first account admin access, open `docker compose exec db psql -U smartcampus -d smartcampus` and run the following statement with the registered email, then sign in again.
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'your-registered-email@example.com';
+```
+
+Configure SMTP or Supabase Auth in `backend/.env` to deliver verification emails. Room bookings and cafeteria orders require verified accounts. Use `backend/.env.example` as a reference for email and optional S3-compatible storage. Compose supplies the database URLs and server settings. Keep the database password stable after the first boot because PostgreSQL uses it to initialize the volume.
+
+Copy each client's `.env.example` to `.env` in its own folder and point the client to the server. For example, with `APP_BASE_URL=http://homelab.local:5001`:
+
+| Client | REST API | Socket.IO |
+| --- | --- | --- |
+| Web dashboard | `VITE_API_BASE_URL=http://homelab.local:5001/api/v1` | `VITE_SOCKET_URL=http://homelab.local:5001` |
+| Mobile app | `EXPO_PUBLIC_API_URL=http://homelab.local:5001/api/v1` | `EXPO_PUBLIC_SOCKET_URL=http://homelab.local:5001` |
+
+Restart the Vite and Expo development servers after changing these values. Client changes can use the running homelab API. After copying backend changes to the server, rerun `docker compose up -d --build --wait` to deploy them.
+
+For classroom sensors and relay controls, see [ClassElcManage ESP32 setup](firmware/README.md).
+
 ## Release checks
 
 Every push and pull request runs `.github/workflows/ci.yml`. The pipeline starts a disposable PostgreSQL 16 service, applies every Prisma migration, seeds deterministic fixtures, runs the backend test suite, builds the backend and web dashboard, and typechecks the mobile app.
@@ -129,6 +166,15 @@ An access token only says *who* someone is. Their **role and active status are r
 Besides the tabs: **Notifications** (inbox with unread badge on Home, tap to open the related screen), **Room bookings** (upcoming/past, cancel), **Pharmacy & requests** (pharmacy orders with cancel while still received, nurse requests) and **Food orders** (history, reorder, rate dishes). All of them update live.
 
 ## Seed Accounts (`Password@123`)
+
+On a private homelab test instance, load the six accounts below from the repository root:
+
+```bash
+docker compose build migrate
+docker compose run --rm migrate sh -c 'npm run db:migrate:deploy && ./node_modules/.bin/tsx prisma/seed-demo-accounts.ts'
+```
+
+The command inserts missing demo accounts and preserves existing users, passwords, and data. The full `db:seed` command resets existing data and loads sample fixtures as well.
 
 | Role | Email | Password |
 |---|---|---|
